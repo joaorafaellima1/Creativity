@@ -23,7 +23,7 @@ test("formulário tem consentimento e honeypot", () => {
 test("casos publicados são identificados como demonstrativos", () => {
   const cases = read("src/app/cases/page.tsx");
   assert.match(cases, /Cenário demonstrativo/);
-  assert.match(cases, /Não representa cliente real/);
+  assert.match(cases, /situações e dados fictícios/);
 });
 
 test("redirecionamentos não escondem as rotas dinâmicas", () => {

@@ -59,7 +59,9 @@ export function organizationSchema() {
     name: company.brandName,
     legalName: company.legalName,
     url: company.siteUrl,
-    telephone: company.phoneDisplay,
+    logo: absoluteUrl("/brand/creativity-logo-light.png"),
+    telephone: `+${company.whatsappNumber}`,
+    email: company.email,
     description: company.description,
   };
 }

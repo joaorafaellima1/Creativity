@@ -1,13 +1,68 @@
 declare global {
   interface Window {
-    dataLayer?: Array<Record<string, unknown>>;
+    dataLayer?: unknown[];
+    gtag?: (...args: unknown[]) => void;
   }
 }
 
-export function trackEvent(event: string, parameters: Record<string, unknown> = {}) {
-  if (typeof window === "undefined") return;
+const key = "creativity-cookie-consent-v2";
+const preferenceEvent = "creativity-consent-change";
+type Preference = "accepted" | "rejected";
+let sessionPreference: Preference | null = null;
 
-  window.dataLayer = window.dataLayer ?? [];
-  window.dataLayer.push({ event, ...parameters });
+const configuredGa = process.env.NEXT_PUBLIC_GA_ID;
+const configuredGtm = process.env.NEXT_PUBLIC_GTM_ID;
+export const gaId = configuredGa && /^G-[A-Z0-9]+$/.test(configuredGa) ? configuredGa : undefined;
+export const gtmId = configuredGtm && /^GTM-[A-Z0-9]+$/.test(configuredGtm) ? configuredGtm : undefined;
+export const analyticsConfigured = Boolean(gaId || gtmId);
+
+export function getAnalyticsPreference(): Preference | null {
+  try {
+    const value = localStorage.getItem(key);
+    if (value === "accepted" || value === "rejected") return value;
+  } catch {
+    // Private browsing can block storage.
+  }
+  return sessionPreference;
+}
+
+export function subscribeToPreference(onChange: () => void) {
+  window.addEventListener(preferenceEvent, onChange);
+  window.addEventListener("storage", onChange);
+  return () => {
+    window.removeEventListener(preferenceEvent, onChange);
+    window.removeEventListener("storage", onChange);
+  };
+}
+
+export function setAnalyticsPreference(value: Preference) {
+  sessionPreference = value;
+  try {
+    localStorage.setItem(key, value);
+  } catch {
+    // Keep the choice for this page when storage is unavailable.
+  }
+  if (value === "rejected") {
+    if (gaId) Reflect.set(window, `ga-disable-${gaId}`, true);
+    window.gtag?.("consent", "update", { analytics_storage: "denied" });
+    for (const item of document.cookie.split(";")) {
+      const cookie = item.trim().split("=")[0];
+      if (!/^_ga(?:_[A-Z0-9]+)?$/i.test(cookie)) continue;
+      document.cookie = `${cookie}=; Max-Age=0; path=/`;
+      document.cookie = `${cookie}=; Max-Age=0; path=/; domain=${window.location.hostname}`;
+    }
+  }
+  window.dispatchEvent(new Event(preferenceEvent));
+}
+
+export function trackEvent(event: string, parameters: Record<string, unknown> = {}) {
+  if (typeof window === "undefined" || !analyticsConfigured || getAnalyticsPreference() !== "accepted") return;
+
+  if (gtmId) {
+    window.dataLayer ??= [];
+    window.dataLayer.push({ event, ...parameters });
+  } else {
+    window.gtag?.("event", event, parameters);
+  }
 }
 

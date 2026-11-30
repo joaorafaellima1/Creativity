@@ -34,7 +34,11 @@ export function MaturityDiagnostic() {
   const [submitted, setSubmitted] = useState(false);
   const completed = answers.every(Boolean);
   const total = answers.reduce((sum, answer) => sum + answer, 0);
-  const index = Math.min(4, Math.max(0, Math.ceil(total / questions.length) - 1));
+  const index = Math.max(0, Math.round(total / questions.length) - 1);
+  const strengths = answers.map((score, question) => ({ score, question }))
+    .filter(({ score }) => score >= 4)
+    .sort((a, b) => b.score - a.score)
+    .slice(0, 3);
   const priorities = useMemo(
     () => answers.map((score, question) => ({ score, question })).sort((a, b) => a.score - b.score).slice(0, 3),
     [answers],
@@ -43,19 +47,19 @@ export function MaturityDiagnostic() {
   function calculate() {
     if (!completed) return;
     setSubmitted(true);
-    trackEvent("diagnostic_complete", { maturity_level: levels[index][0] });
-    window.setTimeout(() => document.getElementById("resultado-diagnostico")?.scrollIntoView({ behavior: "smooth" }), 50);
+    trackEvent("diagnostic_complete");
+    requestAnimationFrame(() => document.getElementById("resultado-diagnostico")?.focus());
   }
 
   if (submitted) {
     const message = `Olá, concluí o diagnóstico da Creativity. Meu nível estimado foi: ${levels[index][0]}. Prioridades: ${priorities.map((item) => questions[item.question][0]).join(", ")}. Gostaria de conversar sobre os próximos passos.`;
     return (
-      <section className="rounded-lg border border-neutral-200 bg-white p-6 shadow-sm md:p-9" id="resultado-diagnostico" aria-live="polite">
+      <section className="rounded-lg border border-neutral-200 bg-white p-6 shadow-sm md:p-9" id="resultado-diagnostico" aria-labelledby="maturity-level" tabIndex={-1}>
         <p className="text-sm font-semibold uppercase text-blue-600">Resultado estimado</p>
         <div className="mt-4 flex flex-col gap-6 border-b border-neutral-200 pb-7 md:flex-row md:items-end md:justify-between">
           <div>
             <p className="text-sm text-neutral-500">Nível {index + 1} de 5</p>
-            <h2 className="mt-2 text-3xl font-semibold text-neutral-950 md:text-4xl">{levels[index][0]}</h2>
+            <h2 className="mt-2 text-3xl font-semibold text-neutral-950 md:text-4xl" id="maturity-level">{levels[index][0]}</h2>
             <p className="mt-3 max-w-2xl leading-7 text-neutral-600">{levels[index][1]}</p>
           </div>
           <div className="flex gap-2" aria-label={`Nível ${index + 1} de 5`}>
@@ -67,11 +71,12 @@ export function MaturityDiagnostic() {
         <div className="mt-7 grid gap-6 md:grid-cols-2">
           <div>
             <h3 className="text-lg font-semibold text-neutral-950">Pontos mais estruturados</h3>
+            {strengths.length === 0 && <p className="mt-4 text-sm leading-6 text-neutral-600">Nenhuma frente recebeu nota 4 ou 5.</p>}
             <ul className="mt-4 grid gap-3">
-              {answers.map((score, question) => ({ score, question })).sort((a, b) => b.score - a.score).slice(0, 3).map((item) => (
+              {strengths.map((item) => (
                 <li className="flex gap-3 text-sm leading-6 text-neutral-600" key={questions[item.question][0]}>
                   <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-teal-600" aria-hidden />
-                  <span><strong className="text-neutral-900">{questions[item.question][0]}:</strong> {questions[item.question][1]}</span>
+                  <span><strong className="text-neutral-900">{questions[item.question][0]}</strong> · Nota {item.score} de 5.</span>
                 </li>
               ))}
             </ul>
@@ -118,7 +123,7 @@ export function MaturityDiagnostic() {
             </div>
             <div className="grid grid-cols-5 gap-2" aria-label={`Nota para ${area}`}>
               {[1, 2, 3, 4, 5].map((score) => (
-                <label className={`grid h-11 w-full min-w-11 cursor-pointer place-items-center rounded-md border text-sm font-semibold transition lg:w-11 ${answers[index] === score ? "border-blue-600 bg-blue-600 text-white" : "border-neutral-300 bg-white text-neutral-700 hover:border-blue-400"}`} key={score}>
+                <label className={`grid h-11 min-w-0 cursor-pointer place-items-center rounded-md border text-sm font-semibold transition has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-blue-700 lg:w-11 ${answers[index] === score ? "border-blue-600 bg-blue-600 text-white" : "border-neutral-400 bg-white text-neutral-700 hover:border-blue-400"}`} key={score}>
                   <input className="sr-only" type="radio" name={`question-${index}`} value={score} checked={answers[index] === score} onChange={() => setAnswers((current) => current.map((answer, answerIndex) => answerIndex === index ? score : answer))} />
                   {score}
                 </label>

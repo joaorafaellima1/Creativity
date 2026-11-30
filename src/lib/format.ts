@@ -20,5 +20,5 @@ export function dateBR(value: Date) {
 
 export function absoluteUrl(path = "") {
   const base = process.env.NEXT_PUBLIC_SITE_URL || "https://creativity.eti.br";
-  return `${base}${path.startsWith("/") ? path : `/${path}`}`;
+  return new URL(path.startsWith("/") ? path : `/${path}`, base).href;
 }

@@ -1,7 +1,34 @@
 import type { Metadata } from "next";
-import { Breadcrumbs } from "@/components/ui/Breadcrumbs";
+import { CookieSettingsButton } from "@/components/layout/CookieConsent";
+import { PageIntro } from "@/components/ui/PageIntro";
 import { createMetadata } from "@/lib/seo";
 
-export const metadata: Metadata = createMetadata({ title: "Política de Cookies", description: "Entenda como a Creativity utiliza cookies essenciais e ferramentas de medição no site.", path: "/politica-de-cookies" });
-export default function CookiesPage() { return <section className="bg-white py-16 md:py-24"><div className="mx-auto max-w-4xl px-5 sm:px-8"><Breadcrumbs items={[{ label: "Política de Cookies" }]} /><p className="mt-8 text-sm font-semibold uppercase text-blue-600">Privacidade</p><h1 className="mt-4 text-4xl font-semibold text-neutral-950">Política de Cookies</h1><p className="mt-5 rounded-md border border-amber-200 bg-amber-50 p-4 text-sm leading-6 text-amber-900">Texto-base sujeito à validação jurídica antes da publicação definitiva.</p><div className="mt-10 grid gap-8 text-base leading-8 text-neutral-700 [&_h2]:text-2xl [&_h2]:font-semibold [&_h2]:text-neutral-950"><section><h2>O que são cookies</h2><p className="mt-3">Cookies são pequenos arquivos usados pelo navegador para manter preferências, segurança e informações de navegação.</p></section><section><h2>Cookies essenciais</h2><p className="mt-3">Podem ser usados para funcionamento básico, registro da preferência de consentimento e proteção dos formulários.</p></section><section><h2>Medição e campanhas</h2><p className="mt-3">Ferramentas de analytics e parâmetros de campanha somente devem ser ativados conforme a configuração e o consentimento aplicável. O site não deve enviar conteúdo sensível de formulários para essas ferramentas.</p></section><section><h2>Controle</h2><p className="mt-3">O visitante pode ajustar permissões no aviso do site e nas configurações do navegador. A retirada pode limitar recursos de medição, sem impedir o acesso ao conteúdo institucional.</p></section></div></div></section>; }
+export const metadata: Metadata = createMetadata({
+  title: "Política de Cookies",
+  description: "Entenda o armazenamento de preferências e como controlar a medição de visitas no site da Creativity.",
+  path: "/politica-de-cookies",
+});
+
+export default function CookiesPage() {
+  return (
+    <>
+      <PageIntro items={[{ label: "Política de Cookies" }]} title="Política de Cookies" description="Veja quais preferências o site armazena e como controlar a medição de visitas." />
+      <div className="site-container site-band grid max-w-[820px] gap-8">
+        <section>
+          <h2 className="text-2xl font-semibold">Preferência de privacidade</h2>
+          <p className="mt-3 leading-7 text-neutral-700">O navegador pode registrar localmente a sua escolha sobre medição de visitas para aplicá-la nas próximas navegações.</p>
+        </section>
+        <section>
+          <h2 className="text-2xl font-semibold">Medição de visitas</h2>
+          <p className="mt-3 leading-7 text-neutral-700">Quando configurada e autorizada, a medição pode usar Google Analytics ou Google Tag Manager para registrar informações de navegação e interações com o site. O conteúdo dos formulários e os resultados das ferramentas ficam fora dos eventos de medição.</p>
+        </section>
+        <section>
+          <h2 className="text-2xl font-semibold">Alteração da preferência</h2>
+          <p className="mt-3 leading-7 text-neutral-700">Abra as preferências no rodapé para consultar ou alterar sua escolha. Você também pode apagar cookies e armazenamento local pelas configurações do navegador.</p>
+          <div className="mt-3 text-sm font-semibold text-blue-700 underline [&_button:hover]:text-blue-900"><CookieSettingsButton /></div>
+        </section>
+      </div>
+    </>
+  );
+}
 

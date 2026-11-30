@@ -1,77 +1,51 @@
 "use client";
 
 import Script from "next/script";
-import { useEffect, useState } from "react";
-import { trackEvent } from "@/lib/analytics";
-import { cookieStorageKey } from "@/components/layout/CookieConsent";
-
-const gaId = process.env.NEXT_PUBLIC_GA_ID;
-const gtmId = process.env.NEXT_PUBLIC_GTM_ID;
+import { useEffect, useSyncExternalStore } from "react";
+import { gaId, getAnalyticsPreference, gtmId, subscribeToPreference, trackEvent } from "@/lib/analytics";
 
 export function Analytics() {
-  const [consented, setConsented] = useState(false);
+  const consented = useSyncExternalStore(subscribeToPreference, () => getAnalyticsPreference() === "accepted", () => false);
 
   useEffect(() => {
-    const consentTimer = window.setTimeout(() => {
-      setConsented(localStorage.getItem(cookieStorageKey) === "accepted");
-    }, 0);
-    function handleConsent(event: Event) {
-      setConsented((event as CustomEvent<string>).detail === "accepted");
-    }
-    window.addEventListener("creativity-consent-change", handleConsent);
-
-    const params = new URLSearchParams(window.location.search);
-    const campaign = ["utm_source", "utm_medium", "utm_campaign", "utm_content", "utm_term"].reduce(
-      (result, key) => {
-        const value = params.get(key);
-        if (value) result[key] = value;
-        return result;
-      },
-      {} as Record<string, string>,
-    );
-
-    if (Object.keys(campaign).length) {
-      sessionStorage.setItem("creativity_campaign", JSON.stringify(campaign));
-    }
+    if (!consented) return;
 
     function handleClick(event: MouseEvent) {
-      const target = (event.target as HTMLElement).closest<HTMLElement>("[data-analytics-event]");
-      if (!target) return;
-
-      trackEvent(target.dataset.analyticsEvent ?? "cta_click", {
-        label: target.dataset.analyticsLabel ?? target.textContent?.trim().slice(0, 80),
-        path: window.location.pathname,
-      });
+      if (!(event.target instanceof Element)) return;
+      const target = event.target.closest<HTMLElement>("[data-analytics-event]");
+      if (target?.dataset.analyticsEvent) {
+        trackEvent(target.dataset.analyticsEvent, { path: window.location.pathname });
+      }
     }
 
     document.addEventListener("click", handleClick);
-    return () => {
-      document.removeEventListener("click", handleClick);
-      window.removeEventListener("creativity-consent-change", handleConsent);
-      window.clearTimeout(consentTimer);
-    };
-  }, []);
+    return () => document.removeEventListener("click", handleClick);
+  }, [consented]);
+
+  if (!consented) return null;
+
+  if (gtmId) return (
+    <Script id="gtm" strategy="afterInteractive">{`
+      window.dataLayer = window.dataLayer || [];
+      window.dataLayer.push({'gtm.start': Date.now(), event: 'gtm.js'});
+      var tag = document.createElement('script');
+      tag.async = true;
+      tag.src = 'https://www.googletagmanager.com/gtm.js?id=${gtmId}';
+      document.head.appendChild(tag);
+    `}</Script>
+  );
+
+  if (!gaId) return null;
 
   return (
     <>
-      {consented && gtmId ? (
-        <Script id="gtm" strategy="afterInteractive">
-          {`(function(w,d,s,l,i){w[l]=w[l]||[];w[l].push({'gtm.start':
-new Date().getTime(),event:'gtm.js'});var f=d.getElementsByTagName(s)[0],
-j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
-'https://www.googletagmanager.com/gtm.js?id='+i+dl;f.parentNode.insertBefore(j,f);
-})(window,document,'script','dataLayer','${gtmId}');`}
-        </Script>
-      ) : null}
-      {consented && gaId && !gtmId ? (
-        <>
-          <Script async src={`https://www.googletagmanager.com/gtag/js?id=${gaId}`} strategy="afterInteractive" />
-          <Script id="ga" strategy="afterInteractive">
-            {`window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}
-gtag('js',new Date());gtag('config','${gaId}',{anonymize_ip:true});`}
-          </Script>
-        </>
-      ) : null}
+      <Script id="ga-config" strategy="afterInteractive">{`
+        window.dataLayer = window.dataLayer || [];
+        window.gtag = function () { window.dataLayer.push(arguments); };
+        window.gtag('js', new Date());
+        window.gtag('config', '${gaId}', {allow_google_signals: false, allow_ad_personalization_signals: false});
+      `}</Script>
+      <Script src={`https://www.googletagmanager.com/gtag/js?id=${gaId}`} strategy="afterInteractive" />
     </>
   );
 }

@@ -1,16 +1,44 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ArrowRight, BarChart3, Bot, Cloud, Server, ShieldCheck, Workflow } from "lucide-react";
-import { Breadcrumbs } from "@/components/ui/Breadcrumbs";
+import { ArrowRight, Layers, ListChecks, Users } from "lucide-react";
+import { CommercialCta } from "@/components/marketing/CommercialCta";
+import { PageIntro } from "@/components/ui/PageIntro";
 import { createMetadata } from "@/lib/seo";
 
-export const metadata: Metadata = createMetadata({ title: "Sobre a Creativity", description: "Conheça a Creativity, empresa brasileira que conecta infraestrutura, cloud, segurança, dados, BI, IA, software e suporte.", path: "/sobre" });
-const capabilities = [[Server, "Infraestrutura"], [Cloud, "Cloud e produtividade"], [ShieldCheck, "Segurança e continuidade"], [BarChart3, "Dados e BI"], [Bot, "IA e automação"], [Workflow, "Software e integrações"]] as const;
-const principles = [["Problema antes do produto", "A recomendação começa pelo impacto na operação e pela decisão que precisa melhorar."], ["Conexão entre as frentes", "Infraestrutura, segurança, cloud, dados e software são tratados como partes da mesma evolução."], ["Governança e adoção", "A solução precisa ser segura, operável, compreendida e usada pelas pessoas certas."], ["Evolução sem improviso", "Prioridades, dependências e próximos ciclos ficam claros para a gestão."]];
+export const metadata: Metadata = createMetadata({
+  title: "Sobre a Creativity Tecnologia",
+  description: "Conheça a consultoria B2B da Creativity em Londrina, Paraná, e sua atuação em infraestrutura, segurança, Microsoft, dados e automação.",
+  path: "/sobre",
+});
 
-export default function AboutPage() { return <>
-  <section className="bg-neutral-950 py-16 text-white md:py-24"><div className="mx-auto max-w-[1280px] px-5 sm:px-8"><div className="[&_a]:text-neutral-400 [&_span]:text-neutral-400"><Breadcrumbs items={[{ label: "Sobre" }]} /></div><p className="mt-8 text-sm font-semibold uppercase text-teal-300">Sobre a Creativity</p><h1 className="mt-4 max-w-5xl text-4xl font-semibold leading-tight sm:text-5xl lg:text-6xl">Uma empresa de tecnologia para conectar o que sustenta, protege e orienta a operação.</h1><p className="mt-6 max-w-3xl text-base leading-8 text-neutral-300 sm:text-lg">A Creativity atua da infraestrutura à inteligência, organizando tecnologia como capacidade de negócio: disponível, segura, integrada, mensurável e preparada para evoluir.</p></div></section>
-  <section className="bg-white py-16 md:py-24"><div className="mx-auto grid max-w-[1280px] gap-12 px-5 sm:px-8 lg:grid-cols-[0.8fr_1.2fr]"><div><p className="text-sm font-semibold uppercase text-blue-600">Nosso papel</p><h2 className="mt-4 text-4xl font-semibold leading-tight text-neutral-950">Transformar decisões técnicas em uma agenda clara para a empresa.</h2><p className="mt-5 text-base leading-8 text-neutral-600">Não existe valor em empilhar ferramentas. O trabalho é entender contexto, dimensionar o que faz sentido e conduzir a evolução com responsabilidade técnica e linguagem de gestão.</p></div><div className="grid gap-px overflow-hidden rounded-lg border border-neutral-200 bg-neutral-200 sm:grid-cols-2">{capabilities.map(([Icon, label]) => <div className="flex items-center gap-4 bg-white p-6" key={label}><span className="grid h-10 w-10 place-items-center rounded-md bg-blue-50 text-blue-600"><Icon className="h-5 w-5" /></span><span className="font-semibold text-neutral-950">{label}</span></div>)}</div></div></section>
-  <section className="bg-[#e8f1ff] py-16 md:py-24"><div className="mx-auto max-w-[1280px] px-5 sm:px-8"><p className="text-sm font-semibold uppercase text-blue-700">Princípios de trabalho</p><div className="mt-8 border-t border-blue-200">{principles.map(([title, description]) => <div className="grid gap-3 border-b border-blue-200 py-6 sm:grid-cols-[0.45fr_1fr]" key={title}><h2 className="text-xl font-semibold text-neutral-950">{title}</h2><p className="text-sm leading-7 text-neutral-700">{description}</p></div>)}</div></div></section>
-  <section className="bg-blue-600 py-16 text-white"><div className="mx-auto flex max-w-[1280px] flex-col gap-6 px-5 sm:px-8 lg:flex-row lg:items-center lg:justify-between"><div><h2 className="text-3xl font-semibold">Vamos organizar o próximo passo?</h2><p className="mt-2 text-blue-100">Comece com um diagnóstico rápido do cenário atual.</p></div><Link className="inline-flex min-h-12 items-center justify-center gap-2 rounded-md bg-white px-6 py-3 text-sm font-semibold text-neutral-950" href="/diagnostico">Fazer diagnóstico <ArrowRight className="h-4 w-4" /></Link></div></section>
-  </>; }
+const principles = [
+  { title: "Prioridades combinadas com a gestão", text: "O trabalho começa com os riscos, custos e decisões que mais afetam a empresa. O escopo acompanha essas prioridades.", icon: ListChecks },
+  { title: "Uma visão do ambiente inteiro", text: "Infraestrutura, licenças, segurança e dados são avaliados em conjunto para aproveitar o ambiente existente e planejar integrações.", icon: Layers },
+  { title: "Adoção desde a implantação", text: "Usuários e responsáveis técnicos participam dos testes e recebem orientação para usar e manter o que foi entregue.", icon: Users },
+];
+
+export default function AboutPage() {
+  return (
+    <>
+      <PageIntro items={[{ label: "Sobre" }]} title="Creativity Tecnologia" description="Somos uma consultoria brasileira de TI, sediada em Londrina, Paraná. Ajudamos empresas a estruturar o que sustenta a operação e a usar a tecnologia para trabalhar e decidir melhor." />
+      <section className="site-band">
+        <div className="site-container grid gap-10 lg:grid-cols-[0.85fr_1.15fr] lg:gap-20">
+          <div>
+            <h2 className="site-title">O que orienta nosso trabalho</h2>
+            <p className="mt-5 max-w-md leading-7 text-neutral-700">Da modernização de infraestrutura ao uso de dados e IA, definimos junto com o cliente o que precisa funcionar melhor e como acompanhar essa evolução.</p>
+            <Link className="site-text-link mt-5" href="/metodologia">Conheça nosso método <ArrowRight aria-hidden size={16} /></Link>
+          </div>
+          <ul className="divide-y divide-line border-y border-line">
+            {principles.map(({ title, text, icon: ItemIcon }) => (
+              <li className="grid grid-cols-[auto_minmax(0,1fr)] gap-4 py-5" key={title}>
+                <ItemIcon aria-hidden className="mt-1 text-blue-700" size={22} />
+                <div><h3 className="font-semibold">{title}</h3><p className="mt-2 text-sm leading-6 text-neutral-700">{text}</p></div>
+              </li>
+            ))}
+          </ul>
+        </div>
+      </section>
+      <CommercialCta title="Conte o que sua empresa precisa resolver." description="A primeira conversa ajuda a definir o problema, quem deve participar e quais informações serão úteis para avaliar o projeto." />
+    </>
+  );
+}

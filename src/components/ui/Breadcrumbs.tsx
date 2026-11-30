@@ -8,7 +8,7 @@ type BreadcrumbItem = {
 
 export function Breadcrumbs({ items }: { items: BreadcrumbItem[] }) {
   return (
-    <nav aria-label="Breadcrumb" className="mb-8 text-sm text-slate-500">
+    <nav aria-label="Você está em" className="mb-8 text-sm text-slate-600">
       <ol className="flex flex-wrap items-center gap-2">
         <li>
           <Link className="hover:text-cyan-700" href="/">

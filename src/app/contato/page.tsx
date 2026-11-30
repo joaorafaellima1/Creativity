@@ -6,6 +6,33 @@ import { Breadcrumbs } from "@/components/ui/Breadcrumbs";
 import { company, whatsappUrl } from "@/config/company";
 import { createMetadata, localBusinessSchema } from "@/lib/seo";
 
-export const metadata: Metadata = createMetadata({ title: "Contato", description: "Converse com a Creativity sobre cloud, segurança, Microsoft, dados, BI, IA, software, automação e infraestrutura.", path: "/contato" });
-export default function ContactPage() { return <><section className="bg-[#f3f5f7] py-16 md:py-24"><div className="mx-auto grid max-w-[1280px] gap-12 px-5 sm:px-8 lg:grid-cols-[0.78fr_1.22fr]"><div><Breadcrumbs items={[{ label: "Contato" }]} /><p className="mt-8 text-sm font-semibold uppercase text-blue-600">Contato</p><h1 className="mt-4 text-4xl font-semibold leading-tight text-neutral-950 sm:text-5xl">Comece pelo desafio que hoje limita a operação.</h1><p className="mt-5 text-base leading-8 text-neutral-600">Conte o cenário. A primeira conversa serve para organizar problema, impacto e prioridade antes de falar em produto ou projeto.</p><ul className="mt-8 grid gap-4 text-sm text-neutral-700"><li><a className="inline-flex items-center gap-3 font-semibold hover:text-blue-700" href={whatsappUrl} target="_blank" rel="noopener noreferrer"><MessageCircle className="h-5 w-5 text-blue-600" />{company.phoneDisplay}</a></li><li><a className="inline-flex items-center gap-3 font-semibold hover:text-blue-700" href={`mailto:${company.email}`}><Mail className="h-5 w-5 text-blue-600" />{company.email}</a></li><li className="inline-flex items-center gap-3 font-semibold"><MapPin className="h-5 w-5 text-blue-600" />{company.city}, {company.state}</li></ul></div><ContactForm /></div></section><JsonLd data={localBusinessSchema()} /></>; }
+export const metadata: Metadata = createMetadata({
+  title: "Contato comercial",
+  description: "Fale com a Creativity Tecnologia em Londrina sobre infraestrutura, segurança, Microsoft, dados, BI e automação.",
+  path: "/contato",
+});
+
+export default function ContactPage() {
+  return (
+    <section className="site-band bg-mist">
+      <div className="site-container">
+        <Breadcrumbs items={[{ label: "Contato" }]} />
+        <div className="grid items-start gap-10 lg:grid-cols-[0.85fr_1.15fr] lg:gap-20">
+          <div>
+            <p className="site-kicker text-blue-700">Atendimento comercial</p>
+            <h1 className="site-title mt-4">Vamos conversar sobre a sua TI?</h1>
+            <p className="mt-5 max-w-md leading-7 text-neutral-700">Compartilhe o cenário da sua empresa. A Creativity ajuda a identificar as prioridades e avaliar que tipo de apoio faz sentido.</p>
+            <ul className="mt-8 grid gap-4 border-t border-line pt-6 text-sm">
+              <li><a className="site-text-link" data-analytics-event="contact_whatsapp_click" href={whatsappUrl} target="_blank" rel="noopener noreferrer"><MessageCircle aria-hidden size={19} /> WhatsApp {company.phoneDisplay}</a></li>
+              <li><a className="site-text-link break-all" href={`mailto:${company.email}`}><Mail aria-hidden size={19} /> {company.email}</a></li>
+              <li className="flex items-center gap-2 text-neutral-700"><MapPin aria-hidden size={19} /> {company.city}, {company.state}</li>
+            </ul>
+          </div>
+          <ContactForm />
+        </div>
+      </div>
+      <JsonLd data={localBusinessSchema()} />
+    </section>
+  );
+}
 

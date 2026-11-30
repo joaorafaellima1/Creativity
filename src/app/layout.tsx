@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { Geist, Geist_Mono } from "next/font/google";
+import { Geist } from "next/font/google";
 import { Analytics } from "@/components/analytics/Analytics";
 import { CookieConsent } from "@/components/layout/CookieConsent";
 import { Footer } from "@/components/layout/Footer";
@@ -8,7 +8,6 @@ import { company } from "@/config/company";
 import "./globals.css";
 
 const geistSans = Geist({ variable: "--font-geist-sans", subsets: ["latin"] });
-const geistMono = Geist_Mono({ variable: "--font-geist-mono", subsets: ["latin"] });
 
 export const metadata: Metadata = {
   metadataBase: new URL(company.siteUrl),
@@ -24,5 +23,16 @@ export const metadata: Metadata = {
 };
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
-  return <html lang="pt-BR" className={`${geistSans.variable} ${geistMono.variable} h-full scroll-smooth antialiased`}><body className="flex min-h-full flex-col"><Header /><main className="flex-1">{children}</main><Footer /><CookieConsent /><Analytics /></body></html>;
+  return (
+    <html lang="pt-BR" className={`${geistSans.variable} h-full antialiased`}>
+      <body className="flex min-h-full flex-col">
+        <a className="skip-link site-button" href="#conteudo-principal">Ir para o conteúdo</a>
+        <Header />
+        <main className="flex-1" id="conteudo-principal" tabIndex={-1}>{children}</main>
+        <Footer />
+        <CookieConsent />
+        <Analytics />
+      </body>
+    </html>
+  );
 }

@@ -6,11 +6,11 @@ import { createMetadata } from "@/lib/seo";
 export const metadata: Metadata = createMetadata({ title: "Política de Privacidade", description: "Saiba como a Creativity trata dados pessoais enviados pelos canais do site.", path: "/politica-de-privacidade" });
 const sections = [
   ["1. Controladora", `A ${company.legalName}, marca ${company.brandName}, é responsável pelos dados pessoais enviados voluntariamente pelos visitantes nos canais deste site.`],
-  ["2. Dados tratados", "O formulário pode tratar nome, empresa, e-mail, telefone, porte, interesse, desafio informado e parâmetros de origem da visita. O diagnóstico e a calculadora permanecem no navegador, salvo quando o visitante decide compartilhar o resultado."],
-  ["3. Finalidades", "Os dados são usados para responder solicitações, entender o contexto comercial, organizar a conversa inicial, acompanhar a origem do contato e cumprir obrigações aplicáveis."],
+  ["2. Dados tratados", "O formulário pode tratar nome, empresa, e-mail, telefone, interesse e a mensagem informada. As respostas do diagnóstico e os valores da calculadora ficam no navegador até que você decida compartilhar o resultado."],
+  ["3. Finalidades", "Os dados são usados para responder à sua solicitação, entender o contexto comercial, organizar a conversa inicial e cumprir obrigações aplicáveis."],
   ["4. Base e consentimento", "O envio do formulário depende de consentimento explícito. O visitante pode optar pelo WhatsApp, sujeito às políticas da plataforma."],
   ["5. Compartilhamento", "Dados podem ser processados por fornecedores de hospedagem, formulário, comunicação e medição estritamente necessários à operação. Não há venda de dados pessoais."],
-  ["6. Cookies e analytics", "Cookies essenciais mantêm preferências do site. Ferramentas de analytics somente são carregadas após autorização, conforme a Política de Cookies."],
+  ["6. Medição de visitas", "O navegador guarda a preferência de privacidade. Ferramentas de medição só são carregadas após autorização, conforme a Política de Cookies."],
   ["7. Segurança e retenção", "A Creativity deve adotar controles compatíveis com o risco e manter os dados somente pelo tempo necessário às finalidades, obrigações legais e defesa de direitos."],
   ["8. Direitos do titular", `Solicitações de acesso, correção, informação, oposição ou exclusão podem ser encaminhadas para ${company.email}. O atendimento observará a legislação aplicável.`],
 ];

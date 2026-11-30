@@ -50,7 +50,7 @@ O endpoint nunca deve ser configurado com credenciais ou segredos no navegador.
 
 ## Analytics
 
-Configure `NEXT_PUBLIC_GTM_ID` ou `NEXT_PUBLIC_GA_ID`. Os scripts só carregam após consentimento no aviso de cookies. Eventos de CTA, formulário, diagnóstico e calculadora usam `dataLayer`. Parâmetros UTM são mantidos apenas durante a sessão.
+Configure `NEXT_PUBLIC_GTM_ID` ou `NEXT_PUBLIC_GA_ID`. Os scripts só carregam após autorização nas preferências de cookies. O rodapé permite rever essa escolha. Os eventos de CTA, contato, diagnóstico e calculadora não incluem os campos do formulário nem os resultados das ferramentas.
 
 ## Conteúdo demonstrativo
 

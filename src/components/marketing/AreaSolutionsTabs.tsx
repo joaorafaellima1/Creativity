@@ -27,20 +27,22 @@ export function AreaSolutionsTabs() {
   }
 
   return (
-    <div className="mt-10">
-      <div className="flex gap-2 overflow-x-auto pb-4" role="tablist" aria-label="Soluções por área">
+    <div className="mt-8 min-w-0">
+      <div className="flex flex-wrap gap-2 pb-4" role="tablist" aria-label="Soluções por área">
         {areas.map((area, index) => (
           <button
-            className={`min-h-11 shrink-0 rounded-full px-5 py-2.5 text-sm font-semibold transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 ${activeIndex === index ? "bg-black text-white" : "border border-neutral-300 bg-white text-neutral-700 hover:border-neutral-500"}`}
+            className={`min-h-11 cursor-pointer rounded-md border px-3 py-2 text-sm font-semibold transition ${activeIndex === index ? "border-navy bg-navy text-white" : "border-line bg-white text-ink hover:border-blue-600"}`}
             id={`area-tab-${index}`}
             key={area.name}
             role="tab"
             aria-selected={activeIndex === index}
-            aria-controls={`area-panel-${index}`}
+            aria-controls="area-panel"
             tabIndex={activeIndex === index ? 0 : -1}
             ref={(element) => { refs.current[index] = element; }}
             onClick={() => setActiveIndex(index)}
             onKeyDown={(event) => {
+              if (!["ArrowRight", "ArrowLeft", "Home", "End"].includes(event.key)) return;
+              event.preventDefault();
               if (event.key === "ArrowRight") selectAndFocus(activeIndex + 1);
               if (event.key === "ArrowLeft") selectAndFocus(activeIndex - 1);
               if (event.key === "Home") selectAndFocus(0);
@@ -50,18 +52,18 @@ export function AreaSolutionsTabs() {
         ))}
       </div>
 
-      <div className="grid overflow-hidden rounded-lg border border-neutral-200 bg-white lg:grid-cols-[0.78fr_1.22fr]" id={`area-panel-${activeIndex}`} role="tabpanel" aria-labelledby={`area-tab-${activeIndex}`}>
-        <div className="flex flex-col justify-between bg-[#0a0a0a] p-7 text-white sm:p-9">
+      <div className="grid overflow-hidden rounded-lg border border-line bg-white md:min-h-[360px] lg:grid-cols-[0.78fr_1.22fr]" id="area-panel" role="tabpanel" aria-labelledby={`area-tab-${activeIndex}`} tabIndex={0}>
+        <div className="flex flex-col justify-between bg-navy p-5 text-white sm:p-8">
           <div>
-            <p className="text-xs font-semibold uppercase text-cyan-300">{active.name}</p>
-            <h3 className="mt-4 text-3xl font-medium leading-tight">{active.question}</h3>
+            <p className="text-xs font-semibold uppercase text-signal">{active.name}</p>
+            <h3 className="mt-4 text-2xl font-semibold leading-tight sm:text-3xl">{active.question}</h3>
           </div>
           <ul className="mt-8 flex flex-wrap gap-2">
-            {active.metrics.map((metric) => <li className="rounded-full border border-white/20 px-3 py-2 text-xs text-neutral-300" key={metric}>{metric}</li>)}
+            {active.metrics.map((metric) => <li className="rounded-md border border-white/30 px-2.5 py-2 text-xs text-neutral-100" key={metric}>{metric}</li>)}
           </ul>
         </div>
-        <div className="bg-[#e9f0f4] p-4 sm:p-7">
-          <div className="rounded-lg border border-neutral-200 bg-white p-5 sm:p-6">
+        <div className="min-w-0 p-4 sm:p-7">
+          <div className="px-1 py-2">
             <div className="flex flex-wrap items-center justify-between gap-4 border-b border-neutral-200 pb-4">
               <div><p className="text-xs font-semibold uppercase text-blue-600">Dados demonstrativos</p><p className="mt-1 font-semibold text-black">Painel de {active.name}</p></div>
               <span className="inline-flex items-center gap-2 rounded-full bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-700"><CheckCircle2 aria-hidden className="h-4 w-4" />Atualização controlada</span>
@@ -69,7 +71,7 @@ export function AreaSolutionsTabs() {
             <div className="grid gap-4 py-5 sm:grid-cols-[1.25fr_0.75fr]">
               <div className="rounded-lg border border-neutral-200 bg-neutral-50 p-4">
                 <p className="text-xs font-semibold uppercase text-neutral-500">Evolução do período</p>
-                <div className="mt-6 flex h-40 items-end gap-2 border-b border-l border-neutral-300 px-2">
+                <div aria-hidden className="mt-6 flex h-32 items-end gap-1.5 border-b border-l border-neutral-400 px-2 sm:h-40">
                   {chartHeights.map((height, index) => <span className={`data-rise w-full ${index > 6 ? "bg-blue-600" : "bg-neutral-300"}`} key={`${activeIndex}-${height}-${index}`} style={{ height: `${height}%`, animationDelay: `${index * 35}ms` }} />)}
                 </div>
               </div>

@@ -19,7 +19,8 @@ export function Logo({ className = "", priority = false, tone = "dark" }: LogoPr
         alt="Creativity Data Analytics"
         width={629}
         height={165}
-        priority={priority}
+        loading={priority ? "eager" : "lazy"}
+        sizes="(min-width: 640px) 153px, 137px"
         className="h-9 w-auto object-contain sm:h-10"
       />
     </Link>

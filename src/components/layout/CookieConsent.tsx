@@ -1,37 +1,51 @@
 "use client";
 
-import { useEffect, useState } from "react";
 import Link from "next/link";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { analyticsConfigured, getAnalyticsPreference, setAnalyticsPreference, subscribeToPreference } from "@/lib/analytics";
 
-export const cookieStorageKey = "creativity-cookie-consent";
+const settingsEvent = "creativity-cookie-settings";
+
+export function CookieSettingsButton() {
+  return <button className="cursor-pointer py-1 hover:text-white hover:underline" onClick={() => window.dispatchEvent(new Event(settingsEvent))} type="button">Preferências de cookies</button>;
+}
 
 export function CookieConsent() {
-  const [visible, setVisible] = useState(false);
+  const preference = useSyncExternalStore(subscribeToPreference, getAnalyticsPreference, () => undefined);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const panel = useRef<HTMLElement>(null);
 
   useEffect(() => {
-    const timer = window.setTimeout(() => {
-      setVisible(!localStorage.getItem(cookieStorageKey));
-    }, 0);
-    return () => window.clearTimeout(timer);
+    function openSettings() {
+      setSettingsOpen(true);
+      requestAnimationFrame(() => panel.current?.focus());
+    }
+    window.addEventListener(settingsEvent, openSettings);
+    return () => window.removeEventListener(settingsEvent, openSettings);
   }, []);
 
   function choose(value: "accepted" | "rejected") {
-    localStorage.setItem(cookieStorageKey, value);
-    window.dispatchEvent(new CustomEvent("creativity-consent-change", { detail: value }));
-    setVisible(false);
+    const reload = preference === "accepted" && value === "rejected" && analyticsConfigured;
+    setAnalyticsPreference(value);
+    setSettingsOpen(false);
+    if (reload) window.location.reload();
   }
 
-  if (!visible) return null;
+  if (!settingsOpen && (!analyticsConfigured || preference !== null)) return null;
 
   return (
-    <div className="fixed inset-x-4 bottom-4 z-50 mx-auto max-w-4xl rounded-lg border border-neutral-200 bg-white p-4 shadow-2xl" role="dialog" aria-label="Preferências de cookies">
-      <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
-        <p className="text-sm leading-6 text-neutral-700">Usamos cookies essenciais. Analytics só é ativado com sua autorização. Veja a <Link className="font-semibold text-blue-700 underline" href="/politica-de-cookies">Política de Cookies</Link>.</p>
-        <div className="flex shrink-0 gap-2">
-          <button className="min-h-11 rounded-md border border-neutral-300 px-4 py-2 text-sm font-semibold text-neutral-800 hover:bg-neutral-100" type="button" onClick={() => choose("rejected")}>Somente essenciais</button>
-          <button className="min-h-11 rounded-md bg-neutral-950 px-4 py-2 text-sm font-semibold text-white hover:bg-neutral-800" type="button" onClick={() => choose("accepted")}>Aceitar analytics</button>
-        </div>
+    <aside aria-labelledby="cookie-title" className="fixed inset-x-3 bottom-3 z-50 mx-auto max-w-3xl rounded-lg border border-line bg-white p-4 shadow-xl sm:bottom-5 sm:p-5" ref={panel} tabIndex={-1}>
+      <h2 className="font-semibold" id="cookie-title">Preferências de cookies</h2>
+      <p className="mt-1 text-sm leading-6 text-neutral-700">
+        {analyticsConfigured ? "Você pode autorizar a medição de visitas ou manter apenas o armazenamento essencial." : "A medição de visitas está desativada neste site."}{" "}
+        <Link className="font-semibold text-blue-700 underline" href="/politica-de-cookies">Ver Política de Cookies</Link>.
+      </p>
+      <div className="mt-4 flex flex-wrap gap-2">
+        {analyticsConfigured ? <>
+          <button className="min-h-11 cursor-pointer rounded-md border border-neutral-400 px-3 py-2 text-sm font-semibold hover:bg-mist" onClick={() => choose("rejected")} type="button">Somente essenciais</button>
+          <button className="min-h-11 cursor-pointer rounded-md border border-neutral-400 px-3 py-2 text-sm font-semibold hover:bg-mist" onClick={() => choose("accepted")} type="button">Permitir medição</button>
+        </> : <button className="site-button cursor-pointer" onClick={() => setSettingsOpen(false)} type="button">Fechar</button>}
       </div>
-    </div>
+    </aside>
   );
 }
