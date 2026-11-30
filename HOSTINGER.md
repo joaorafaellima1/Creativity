@@ -19,6 +19,8 @@ Se o painel não aceitar pnpm diretamente:
 Install: corepack enable && pnpm install --frozen-lockfile
 ```
 
+O script `build` usa Webpack para compilar o Next.js 16.4 na Hostinger. [Orientação da Hostinger sobre Turbopack](https://www.hostinger.com/support/how-to-fix-next-js-16-turbopack-build-errors-on-hostinger/)
+
 ## Deploy pelo GitHub
 
 1. No hPanel, abra **Websites > Adicionar site > Node.js App**.
