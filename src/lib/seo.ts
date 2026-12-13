@@ -59,7 +59,7 @@ export function organizationSchema() {
     name: company.brandName,
     legalName: company.legalName,
     url: company.siteUrl,
-    logo: absoluteUrl("/brand/creativity-logo-light.png"),
+    logo: absoluteUrl("/brand/creativity-logo.png"),
     telephone: `+${company.whatsappNumber}`,
     email: company.email,
     description: company.description,
