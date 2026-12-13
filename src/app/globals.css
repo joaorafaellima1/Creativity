@@ -1,6 +1,7 @@
 @import "tailwindcss";
 
 :root {
+  color-scheme: only light;
   --background: #ffffff;
   --foreground: #122b40;
   --brand-navy: #003d6c;
