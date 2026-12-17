@@ -4,6 +4,7 @@ import { Analytics } from "@/components/analytics/Analytics";
 import { CookieConsent } from "@/components/layout/CookieConsent";
 import { Footer } from "@/components/layout/Footer";
 import { Header } from "@/components/layout/Header";
+import { WhatsAppButton } from "@/components/layout/WhatsAppButton";
 import { company } from "@/config/company";
 import "./globals.css";
 
@@ -34,6 +35,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
         <Header />
         <main className="flex-1" id="conteudo-principal" tabIndex={-1}>{children}</main>
         <Footer />
+        <WhatsAppButton />
         <CookieConsent />
         <Analytics />
       </body>

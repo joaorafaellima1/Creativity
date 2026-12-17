@@ -3,8 +3,8 @@
 import type { FormEvent } from "react";
 import { useRef, useState } from "react";
 import Link from "next/link";
-import { ArrowRight, LoaderCircle, MessageCircle } from "lucide-react";
-import { createWhatsappUrl } from "@/config/company";
+import { ArrowRight, LoaderCircle, Mail, MessageCircle } from "lucide-react";
+import { company, createWhatsappUrl } from "@/config/company";
 import { trackEvent } from "@/lib/analytics";
 
 const configuredEndpoint = process.env.NEXT_PUBLIC_CONTACT_FORM_ENDPOINT?.trim();
@@ -40,6 +40,15 @@ export function ContactForm() {
       return value ? [`${label}: ${value}`] : [];
     });
     const whatsapp = createWhatsappUrl(["Olá, gostaria de falar com a Creativity.", ...lines].join("\n"));
+    const submitter = (event.nativeEvent as SubmitEvent).submitter as HTMLButtonElement | null;
+
+    if (!endpoint && submitter?.value === "email") {
+      const subject = `Contato pelo site: ${String(data.get("company") ?? "").trim() || "nova solicitação"}`;
+      window.location.href = `mailto:${company.email}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(lines.join("\n"))}`;
+      setFeedback({ kind: "success", text: `Seu programa de e-mail foi aberto com a mensagem preenchida. Se ele não abrir, escreva para ${company.email}.` });
+      trackEvent("contact_email_prepared");
+      return;
+    }
 
     if (!endpoint) {
       window.open(whatsapp, "_blank", "noopener,noreferrer");
@@ -74,35 +83,47 @@ export function ContactForm() {
   return (
     <form className="rounded-lg border border-line bg-white p-5 sm:p-8" method="post" onSubmit={handleSubmit}>
       <h2 className="text-2xl font-semibold text-ink">Como podemos ajudar?</h2>
+      <p className="mt-2 text-sm text-neutral-700">Campos marcados com <span aria-hidden className="font-semibold text-red-700">*</span><span className="sr-only">asterisco</span> são obrigatórios.</p>
       <div className="mt-6 grid gap-5 sm:grid-cols-2">
-        <Field label="Nome"><input className={inputClass} name="name" autoComplete="name" maxLength={100} required /></Field>
-        <Field label="Empresa"><input className={inputClass} name="company" autoComplete="organization" maxLength={120} required /></Field>
-        <Field label={endpoint ? "E-mail" : "E-mail (opcional)"}><input className={inputClass} name="email" type="email" autoComplete="email" maxLength={254} required={Boolean(endpoint)} /></Field>
-        <Field label="Telefone (opcional)"><input className={inputClass} name="phone" type="tel" autoComplete="tel" maxLength={32} /></Field>
+        <Field label="Nome" required><input className={inputClass} name="name" autoComplete="name" maxLength={100} required /></Field>
+        <Field label="Empresa" required><input className={inputClass} name="company" autoComplete="organization" maxLength={120} required /></Field>
+        <Field label="E-mail" required><input className={inputClass} name="email" type="email" autoComplete="email" maxLength={254} required /></Field>
+        <Field label="Telefone ou WhatsApp"><input className={inputClass} name="phone" type="tel" autoComplete="tel" maxLength={32} /></Field>
       </div>
       <div hidden><label>Site<input name="website" tabIndex={-1} autoComplete="off" /></label></div>
       <div className="mt-5 grid gap-5">
-        <Field label="Qual é seu interesse? (opcional)">
+        <Field label="Qual é seu interesse?">
           <select className={inputClass} name="interest" defaultValue="">
             <option value="">Selecione uma área</option>
             {interests.map((interest) => <option key={interest}>{interest}</option>)}
           </select>
         </Field>
-        <Field label="Descreva o que sua empresa precisa">
+        <Field label="Descreva o que sua empresa precisa" required>
           <textarea className={`${inputClass} min-h-28 resize-y`} name="challenge" rows={3} maxLength={600} required />
         </Field>
       </div>
       <div className="mt-5 flex items-start gap-3">
         <input className="mt-1 size-5 shrink-0 accent-blue-700" id="contact-consent" type="checkbox" name="consent" value="aceito" required />
         <p className="text-sm leading-6 text-neutral-700">
-          <label htmlFor="contact-consent">Autorizo o uso dos meus dados para retorno sobre esta solicitação.</label>{" "}
+          <label htmlFor="contact-consent">Autorizo o uso dos meus dados para retorno sobre esta solicitação. <span aria-hidden className="font-semibold text-red-700">*</span></label>{" "}
           <Link className="font-semibold text-blue-700 underline" href="/politica-de-privacidade">Política de Privacidade</Link>.
         </p>
       </div>
-      <button className="site-button mt-6 cursor-pointer disabled:cursor-wait disabled:opacity-70" disabled={sending} type="submit">
-        {sending ? "Enviando…" : endpoint ? "Enviar solicitação" : "Continuar pelo WhatsApp"}
-        {sending ? <LoaderCircle aria-hidden className="animate-spin" size={17} /> : endpoint ? <ArrowRight aria-hidden size={17} /> : <MessageCircle aria-hidden size={17} />}
-      </button>
+      {endpoint ? (
+        <button className="site-button mt-6 cursor-pointer disabled:cursor-wait disabled:opacity-70" disabled={sending} type="submit">
+          {sending ? "Enviando…" : "Enviar solicitação"}
+          {sending ? <LoaderCircle aria-hidden className="animate-spin" size={17} /> : <ArrowRight aria-hidden size={17} />}
+        </button>
+      ) : (
+        <div className="mt-6 flex flex-wrap gap-3">
+          <button className="site-button cursor-pointer" name="channel" type="submit" value="email">
+            Enviar por e-mail <Mail aria-hidden size={17} />
+          </button>
+          <button className="site-button site-button-outline-dark cursor-pointer" name="channel" type="submit" value="whatsapp">
+            Continuar pelo WhatsApp <MessageCircle aria-hidden size={17} />
+          </button>
+        </div>
+      )}
       <div aria-live="polite">
         {feedback && (
           <div className={`mt-4 rounded-md px-4 py-3 text-sm leading-6 ${feedback.kind === "error" ? "bg-red-50 text-red-900" : "bg-mist text-ink"}`}>
@@ -115,6 +136,12 @@ export function ContactForm() {
   );
 }
 
-function Field({ label, children }: { label: string; children: React.ReactNode }) {
-  return <label className="block text-sm font-semibold text-ink">{label}{children}</label>;
+function Field({ label, required = false, children }: { label: string; required?: boolean; children: React.ReactNode }) {
+  return (
+    <label className="block text-sm font-semibold text-ink">
+      {label}
+      {required && <span aria-hidden className="ml-0.5 text-red-700">*</span>}
+      {children}
+    </label>
+  );
 }

@@ -1,8 +1,8 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { ArrowRight, CheckCircle2, MessageCircle, RotateCcw } from "lucide-react";
+import { ArrowLeft, ArrowRight, CheckCircle2, MessageCircle, RotateCcw } from "lucide-react";
 import { createWhatsappUrl } from "@/config/company";
 import { trackEvent } from "@/lib/analytics";
 
@@ -29,10 +29,28 @@ const levels = [
   ["Operação Inteligente", "Tecnologia, dados e gestão trabalham de forma contínua, mensurável e evolutiva."],
 ] as const;
 
+const questionsPerStep = 3;
+const totalSteps = Math.ceil(questions.length / questionsPerStep);
+
 export function MaturityDiagnostic() {
   const [answers, setAnswers] = useState<number[]>(Array(questions.length).fill(0));
   const [submitted, setSubmitted] = useState(false);
+  const [step, setStep] = useState(0);
+  const stepHeading = useRef<HTMLHeadingElement>(null);
   const completed = answers.every(Boolean);
+  const answeredCount = answers.filter(Boolean).length;
+  const firstQuestion = step * questionsPerStep;
+  const stepQuestions = questions.slice(firstQuestion, firstQuestion + questionsPerStep);
+  const stepCompleted = answers.slice(firstQuestion, firstQuestion + questionsPerStep).every(Boolean);
+  const lastStep = step === totalSteps - 1;
+
+  function goToStep(next: number) {
+    setStep(next);
+    requestAnimationFrame(() => {
+      stepHeading.current?.scrollIntoView({ block: "start", behavior: "smooth" });
+      stepHeading.current?.focus({ preventScroll: true });
+    });
+  }
   const total = answers.reduce((sum, answer) => sum + answer, 0);
   const index = Math.max(0, Math.round(total / questions.length) - 1);
   const strengths = answers.map((score, question) => ({ score, question }))
@@ -98,7 +116,7 @@ export function MaturityDiagnostic() {
           <a className="inline-flex min-h-12 items-center justify-center gap-2 rounded-md bg-blue-600 px-6 py-3 text-sm font-semibold text-white hover:bg-blue-700" data-analytics-event="diagnostic_whatsapp" href={createWhatsappUrl(message)} target="_blank" rel="noopener noreferrer">
             <MessageCircle className="h-4 w-4" aria-hidden /> Conversar sobre o resultado
           </a>
-          <button className="inline-flex min-h-12 items-center justify-center gap-2 rounded-md border border-neutral-300 px-6 py-3 text-sm font-semibold text-neutral-900 hover:bg-neutral-100" onClick={() => { setAnswers(Array(questions.length).fill(0)); setSubmitted(false); }} type="button">
+          <button className="inline-flex min-h-12 items-center justify-center gap-2 rounded-md border border-neutral-300 px-6 py-3 text-sm font-semibold text-neutral-900 hover:bg-neutral-100" onClick={() => { setAnswers(Array(questions.length).fill(0)); setSubmitted(false); setStep(0); }} type="button">
             <RotateCcw className="h-4 w-4" aria-hidden /> Refazer diagnóstico
           </button>
         </div>
@@ -110,11 +128,22 @@ export function MaturityDiagnostic() {
     <section className="rounded-lg border border-neutral-200 bg-white p-5 shadow-sm md:p-9">
       <div className="border-b border-neutral-200 pb-6">
         <p className="text-sm font-semibold uppercase text-blue-600">12 perguntas · cerca de 4 minutos</p>
-        <h2 className="mt-2 text-2xl font-semibold text-neutral-950">Avalie o cenário atual da empresa</h2>
+        <h2 className="mt-2 scroll-mt-24 text-2xl font-semibold text-neutral-950 outline-none" ref={stepHeading} tabIndex={-1}>Avalie o cenário atual da empresa</h2>
         <p className="mt-2 text-sm leading-6 text-neutral-600">Responda de 1 (ainda não acontece) a 5 (acontece de forma consistente).</p>
+        <div className="mt-5">
+          <div className="flex items-center justify-between text-sm">
+            <span className="font-semibold text-neutral-900">Etapa {step + 1} de {totalSteps}</span>
+            <span className="text-neutral-600">{answeredCount} de {questions.length} respondidas</span>
+          </div>
+          <div aria-label="Progresso do diagnóstico" aria-valuemax={questions.length} aria-valuemin={0} aria-valuenow={answeredCount} className="mt-2 h-2 overflow-hidden rounded-full bg-neutral-200" role="progressbar">
+            <div className="h-full rounded-full bg-blue-600 transition-[width] duration-300" style={{ width: `${(answeredCount / questions.length) * 100}%` }} />
+          </div>
+        </div>
       </div>
       <div className="divide-y divide-neutral-200">
-        {questions.map(([area, question], index) => (
+        {stepQuestions.map(([area, question], stepIndex) => {
+          const index = firstQuestion + stepIndex;
+          return (
           <fieldset className="grid gap-4 py-6 lg:grid-cols-[1fr_auto] lg:items-center" key={area}>
             <legend className="sr-only">{area}: {question}</legend>
             <div>
@@ -130,13 +159,24 @@ export function MaturityDiagnostic() {
               ))}
             </div>
           </fieldset>
-        ))}
+          );
+        })}
       </div>
-      <div className="mt-4 flex flex-col gap-4 border-t border-neutral-200 pt-6 sm:flex-row sm:items-center sm:justify-between">
-        <p className="text-sm text-neutral-500">{answers.filter(Boolean).length} de {questions.length} respondidas</p>
-        <button className="inline-flex min-h-12 items-center justify-center gap-2 rounded-md bg-blue-600 px-6 py-3 text-sm font-semibold text-white enabled:hover:bg-blue-700 disabled:cursor-not-allowed disabled:bg-neutral-300" disabled={!completed} onClick={calculate} type="button">
-          Ver meu resultado <ArrowRight className="h-4 w-4" aria-hidden />
-        </button>
+      <div className="mt-4 flex flex-col-reverse gap-3 border-t border-neutral-200 pt-6 sm:flex-row sm:items-center sm:justify-between">
+        {step > 0 ? (
+          <button className="inline-flex min-h-12 items-center justify-center gap-2 rounded-md border border-neutral-300 px-6 py-3 text-sm font-semibold text-neutral-900 hover:bg-neutral-100" onClick={() => goToStep(step - 1)} type="button">
+            <ArrowLeft className="h-4 w-4" aria-hidden /> Voltar
+          </button>
+        ) : <span className="text-sm text-neutral-600">{stepCompleted ? "Etapa concluída." : "Responda as 3 perguntas para continuar."}</span>}
+        {lastStep ? (
+          <button className="inline-flex min-h-12 items-center justify-center gap-2 rounded-md bg-blue-600 px-6 py-3 text-sm font-semibold text-white enabled:hover:bg-blue-700 disabled:cursor-not-allowed disabled:bg-neutral-300" disabled={!completed} onClick={calculate} type="button">
+            Ver meu resultado <ArrowRight className="h-4 w-4" aria-hidden />
+          </button>
+        ) : (
+          <button className="inline-flex min-h-12 items-center justify-center gap-2 rounded-md bg-blue-600 px-6 py-3 text-sm font-semibold text-white enabled:hover:bg-blue-700 disabled:cursor-not-allowed disabled:bg-neutral-300" disabled={!stepCompleted} onClick={() => goToStep(step + 1)} type="button">
+            Próxima etapa <ArrowRight className="h-4 w-4" aria-hidden />
+          </button>
+        )}
       </div>
       <p className="mt-4 text-xs leading-5 text-neutral-500">As respostas ficam somente neste navegador. Nenhum dado é enviado automaticamente. Consulte nossa <Link className="underline hover:text-neutral-900" href="/politica-de-privacidade">Política de Privacidade</Link>.</p>
     </section>

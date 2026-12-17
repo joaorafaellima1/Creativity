@@ -3,15 +3,16 @@ import { Mail, MapPin, MessageCircle } from "lucide-react";
 import { Logo } from "@/components/layout/Logo";
 import { CookieSettingsButton } from "@/components/layout/CookieConsent";
 import { company, whatsappUrl } from "@/config/company";
+import { hasPublishedArticles } from "@/data/articles";
 import { legalNavigation } from "@/data/navigation";
 
 const navigation = [
   { title: "Conheça a Creativity", links: [
-    ["Soluções", "/solucoes"], ["Setores atendidos", "/segmentos"], ["Metodologia", "/metodologia"],
-    ["Aplicações", "/cases"], ["Conteúdos", "/conteudos"], ["Sobre", "/sobre"],
+    ["Soluções", "/solucoes"], ["Segmentos", "/segmentos"], ["Metodologia", "/metodologia"],
+    ["Aplicações", "/cases"], ...(hasPublishedArticles ? [["Conteúdos", "/conteudos"]] : []), ["Sobre", "/sobre"],
   ] },
   { title: "Planeje sua TI", links: [
-    ["Diagnóstico gratuito", "/diagnostico"], ["Calculadora de oportunidade", "/calculadora"], ["Contato comercial", "/contato"],
+    ["Diagnóstico gratuito", "/diagnostico"], ["Calculadora de oportunidade", "/calculadora"], ["Falar com um especialista", "/contato"],
   ] },
 ];
 
@@ -26,14 +27,14 @@ export function Footer() {
           </div>
           {navigation.map(({ title, links }) => (
             <div key={title}>
-              <h2 className="text-sm font-semibold">{title}</h2>
+              <p className="text-sm font-semibold">{title}</p>
               <ul className="mt-3 grid gap-2 text-sm text-white/75">
                 {links.map(([label, href]) => <li key={href}><Link className="inline-block py-1 hover:text-white hover:underline" href={href}>{label}</Link></li>)}
               </ul>
             </div>
           ))}
           <div>
-            <h2 className="text-sm font-semibold">Canais de atendimento</h2>
+            <p className="text-sm font-semibold">Canais de atendimento</p>
             <ul className="mt-4 grid gap-4 text-sm text-white/75">
               <li><a className="inline-flex items-center gap-2 hover:underline" href={whatsappUrl} target="_blank" rel="noopener noreferrer" data-analytics-event="footer_whatsapp"><MessageCircle aria-hidden size={16} className="shrink-0" />{company.phoneDisplay}</a></li>
               <li><a className="inline-flex items-center gap-2 break-all hover:underline" href={`mailto:${company.email}`}><Mail aria-hidden size={16} className="shrink-0" />{company.email}</a></li>
@@ -42,7 +43,7 @@ export function Footer() {
           </div>
         </div>
         <div className="mt-10 grid gap-4 border-t border-white/20 pt-5 text-xs leading-5 text-white/70 lg:flex lg:justify-between">
-          <p>© {new Date().getFullYear()} {company.legalName}</p>
+          <p>© {new Date().getFullYear()} {company.legalName}{company.cnpj ? ` · CNPJ ${company.cnpj}` : ""}</p>
           <ul className="flex flex-wrap gap-x-4 gap-y-1">
             {legalNavigation.map(({ label, href }) => <li key={href}><Link className="inline-block py-1 hover:text-white hover:underline" href={href}>{label}</Link></li>)}
             <li><CookieSettingsButton /></li>

@@ -128,7 +128,7 @@ export default function Home() {
               </li>
             ))}
           </ol>
-          <Link className="site-text-link mt-8" href="/metodologia">Entender como trabalhamos <ArrowRight aria-hidden size={16} /></Link>
+          <Link className="site-text-link mt-8" href="/metodologia">Conhecer a metodologia <ArrowRight aria-hidden size={16} /></Link>
         </div>
       </section>
 

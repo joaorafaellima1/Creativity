@@ -22,7 +22,7 @@ const stages = [
 export default function MethodologyPage() {
   return (
     <>
-      <PageIntro items={[{ label: "Como trabalhamos" }]} title="Metodologia Creativity 360" description="O trabalho parte das prioridades da empresa e acompanha a solução até a adoção e os próximos ciclos de melhoria." />
+      <PageIntro items={[{ label: "Metodologia" }]} title="Metodologia Creativity 360" description="O trabalho parte das prioridades da empresa e acompanha a solução até a adoção e os próximos ciclos de melhoria." />
       <section className="site-band">
         <div className="site-container">
           <h2 className="mb-6 text-2xl font-semibold">Etapas do projeto</h2>
