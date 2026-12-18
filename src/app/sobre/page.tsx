@@ -55,7 +55,7 @@ export default function AboutPage() {
                   )}
                   <h3 className="mt-4 text-lg font-semibold">{member.name}</h3>
                   <p className="text-sm font-semibold text-blue-700">{member.role}</p>
-                  <p className="mt-3 text-sm leading-6 text-neutral-700">{member.bio}</p>
+                  {member.bio && <p className="mt-3 text-sm leading-6 text-neutral-700">{member.bio}</p>}
                   {member.linkedin && <a className="site-text-link mt-3" href={member.linkedin} rel="noopener noreferrer" target="_blank">LinkedIn <ArrowRight aria-hidden size={16} /></a>}
                 </li>
               ))}
@@ -63,7 +63,7 @@ export default function AboutPage() {
           </div>
         </section>
       )}
-      <section aria-labelledby="dados-empresa" className="site-band pt-0">
+      <section aria-labelledby="dados-empresa" className={`site-band ${team.length > 0 ? "" : "pt-0"}`}>
         <div className="site-container">
           <div className="flex flex-col gap-4 rounded-lg border border-line p-6 sm:flex-row sm:items-center sm:gap-6">
             <Building2 aria-hidden className="shrink-0 text-blue-700" size={28} />
