@@ -20,6 +20,7 @@ export type CatalogResult = {
   query: string;
   page: number;
   totalPages: number;
+  total: number;
   products: StoreProduct[];
   error?: string;
 };
@@ -34,7 +35,7 @@ export function getStoreMode(): StoreMode {
 
 export async function getCatalog(query: string, page: number): Promise<CatalogResult> {
   const mode = getStoreMode();
-  const base = { mode, query, page, totalPages: 1, products: [] as StoreProduct[] };
+  const base = { mode, query, page, totalPages: 1, total: 0, products: [] as StoreProduct[] };
   if (mode === "off") return base;
   if (mode === "demo") return demoCatalog(query, page);
 
@@ -60,7 +61,7 @@ export async function getCatalog(query: string, page: number): Promise<CatalogRe
       };
     });
     const total = Number(search.recordsFound ?? products.length);
-    return { ...base, products, totalPages: Math.max(1, Math.ceil(total / PAGE_SIZE)) };
+    return { ...base, products, total, totalPages: Math.max(1, Math.ceil(total / PAGE_SIZE)) };
   } catch (error) {
     console.error("[loja] Ingram", error instanceof IngramError ? `${error.status} ${error.message} ${error.detail}` : error);
     return { ...base, error: "Não foi possível consultar o catálogo agora. Tente novamente em alguns minutos ou fale com a Creativity." };
@@ -73,5 +74,5 @@ function demoCatalog(query: string, page: number): CatalogResult {
     ? demoProducts.filter((product) => [product.name, product.brand, product.category, product.sku].some((field) => field?.toLowerCase().includes(term)))
     : demoProducts;
   const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
-  return { mode: "demo", query, page, totalPages, products: filtered.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE) };
+  return { mode: "demo", query, page, totalPages, total: filtered.length, products: filtered.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE) };
 }

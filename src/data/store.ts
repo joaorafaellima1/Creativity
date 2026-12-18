@@ -2,6 +2,7 @@ import type { StoreProduct } from "@/lib/store/catalog";
 
 /** Atalhos de busca exibidos na loja. O termo é enviado como palavra-chave para o catálogo da Ingram. */
 export const storeShortcuts = [
+  { label: "Todos", query: "" },
   { label: "Notebooks", query: "notebook" },
   { label: "Monitores", query: "monitor" },
   { label: "Microsoft 365", query: "microsoft 365" },
@@ -12,8 +13,8 @@ export const storeShortcuts = [
   { label: "Impressoras", query: "impressora" },
 ];
 
-/** Termo usado quando o visitante abre a loja sem buscar nada. */
-export const defaultStoreQuery = "notebook";
+/** Termo usado quando o visitante abre a loja sem buscar nada. Vazio = catálogo completo da Ingram. */
+export const defaultStoreQuery = "";
 
 /**
  * Produtos de demonstração, usados só em desenvolvimento ou com STORE_DEMO=true

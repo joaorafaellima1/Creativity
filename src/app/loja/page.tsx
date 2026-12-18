@@ -68,7 +68,7 @@ export default async function StorePage({ searchParams }: Props) {
                   <Link
                     aria-current={query === shortcut.query ? "page" : undefined}
                     className="rounded-full border border-line px-3 py-1.5 text-sm font-semibold text-ink transition hover:border-blue-700 aria-[current=page]:border-blue-700 aria-[current=page]:bg-blue-50"
-                    href={`/loja?q=${encodeURIComponent(shortcut.query)}`}
+                    href={shortcut.query ? `/loja?q=${encodeURIComponent(shortcut.query)}` : "/loja"}
                     key={shortcut.query}
                   >
                     {shortcut.label}
@@ -84,10 +84,16 @@ export default async function StorePage({ searchParams }: Props) {
               {catalog.error && <p className="mt-6 rounded-md bg-red-50 px-4 py-3 text-sm text-red-900" role="alert">{catalog.error}</p>}
 
               {!catalog.error && !catalog.products.length && (
-                <p className="mt-8 text-neutral-700">Nenhum produto encontrado para “{query}”. Tente outro termo ou <Link className="font-semibold text-blue-700 underline" href="/contato">peça uma cotação</Link>.</p>
+                <p className="mt-8 text-neutral-700">Nenhum produto encontrado{query ? ` para “${query}”` : ""}. Tente outro termo ou <Link className="font-semibold text-blue-700 underline" href="/contato">peça uma cotação</Link>.</p>
               )}
 
-              <ul className="mt-8 grid gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+              {catalog.total > 0 && (
+                <p className="mt-8 text-sm text-neutral-700">
+                  {new Intl.NumberFormat("pt-BR").format(catalog.total)} produtos{query ? ` para “${query}”` : " no catálogo"}
+                </p>
+              )}
+
+              <ul className="mt-4 grid gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
                 {catalog.products.map((product) => (
                   <li className="flex flex-col rounded-lg border border-line bg-white p-5" key={product.sku}>
                     <p className="text-xs font-semibold uppercase text-blue-700">{product.brand || "Fabricante"}{product.category ? ` · ${product.category}` : ""}</p>
