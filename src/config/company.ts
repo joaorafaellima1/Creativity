@@ -4,7 +4,7 @@ const whatsappMessage =
 export const company = {
   legalName: "CREATIVITY TECNOLOGIA LTDA",
   /** CNPJ no formato 00.000.000/0000-00. Aparece no rodapé e na página Sobre quando preenchido. */
-  cnpj: "",
+  cnpj: "23.078.241/0001-59",
   brandName: "Creativity",
   domain: "creativity.eti.br",
   siteUrl: process.env.NEXT_PUBLIC_SITE_URL || "https://creativity.eti.br",
