@@ -8,8 +8,8 @@ type LogoProps = {
 };
 
 const logos = {
-  dark: { src: "/brand/creativity-logo.png", width: 520, height: 145 },
-  light: { src: "/brand/creativity-logo-official.png", width: 629, height: 165 },
+  dark: { src: "/brand/creativity-logo-sem-tagline.png", width: 520, height: 145 },
+  light: { src: "/brand/creativity-logo-official-sem-tagline.png", width: 629, height: 165 },
 } as const;
 
 export function Logo({ className = "", priority = false, tone = "dark" }: LogoProps) {
@@ -22,7 +22,7 @@ export function Logo({ className = "", priority = false, tone = "dark" }: LogoPr
     >
       <Image
         src={logo.src}
-        alt="Creativity Data Analytics"
+        alt="Creativity Tecnologia"
         width={logo.width}
         height={logo.height}
         loading={priority ? "eager" : "lazy"}

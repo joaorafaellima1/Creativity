@@ -102,7 +102,7 @@ export default async function SolutionPage({ params }: PageProps) {
       <section className="bg-navy py-12 text-white">
         <div className="site-container flex flex-wrap items-center justify-between gap-5">
           <h2 className="text-2xl font-semibold">Quer avaliar a solução para o seu ambiente?</h2>
-          <a className="site-button site-button-signal" href={whatsapp} target="_blank" rel="noopener noreferrer" data-analytics-event="solution_whatsapp_click">Falar com a Creativity <ArrowRight aria-hidden size={17} /></a>
+          <a className="site-button site-button-signal" href={whatsapp} target="_blank" rel="noopener noreferrer" data-analytics-event="solution_whatsapp_click"><MessageCircle aria-hidden size={17} /> Conversar no WhatsApp</a>
         </div>
       </section>
 

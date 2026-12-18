@@ -32,3 +32,22 @@ test("redirecionamentos não escondem as rotas dinâmicas", () => {
   assert.doesNotMatch(config, /source:\s*["']\/segmentos\/:path\*/);
 });
 
+
+test("artigos em rascunho ficam fora do site", () => {
+  const articles = read("src/data/articles.ts");
+  assert.match(articles, /publishedArticles = articles\.filter\(\(article\) => article\.status === "Publicado"\)/);
+  assert.match(read("src/app/conteudos/page.tsx"), /publishedArticles/);
+  assert.doesNotMatch(read("src/app/conteudos/[slug]/page.tsx"), /article\.status/);
+});
+
+test("formulário exige e-mail e oferece envio por e-mail", () => {
+  const form = read("src/components/forms/ContactForm.tsx");
+  assert.match(form, /name="email" type="email"[^>]*required \/>/);
+  assert.match(form, /value="email"/);
+});
+
+test("logo não usa o subtítulo Data Analytics", () => {
+  const logo = read("src/components/layout/Logo.tsx");
+  assert.doesNotMatch(logo, /Data Analytics/);
+  assert.match(logo, /sem-tagline/);
+});

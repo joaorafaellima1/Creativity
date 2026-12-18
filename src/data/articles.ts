@@ -8,8 +8,11 @@ export type Article = {
   title: string;
   description: string;
   category: string;
-  readingTime: string;
-  status: "Rascunho editorial";
+  /**
+   * "Rascunho editorial" fica fora do site (lista, menu, sitemap e rota).
+   * Troque para "Publicado" depois da revisão editorial.
+   */
+  status: "Rascunho editorial" | "Publicado";
   publishedAt: string;
   sections: ArticleSection[];
 };
@@ -35,7 +38,6 @@ export const articles: Article[] = [
     title: "Como saber se os relatórios manuais já estão custando tempo demais",
     description: "Sinais práticos para identificar retrabalho, divergência de números e dependência excessiva de planilhas.",
     category: "Business Intelligence",
-    readingTime: "6 min",
     status: "Rascunho editorial",
     publishedAt: "2026-07-21",
     sections: [
@@ -49,7 +51,6 @@ export const articles: Article[] = [
     title: "Microsoft Copilot: quem realmente precisa da licença?",
     description: "Um roteiro para avaliar perfis, casos de uso e adoção antes de ampliar o licenciamento.",
     category: "Microsoft 365",
-    readingTime: "7 min",
     status: "Rascunho editorial",
     publishedAt: "2026-07-21",
     sections: [
@@ -63,7 +64,6 @@ export const articles: Article[] = [
     title: "Backup do Microsoft 365: retenção, recuperação e responsabilidade",
     description: "O que avaliar para transformar backup em uma capacidade real de continuidade.",
     category: "Backup",
-    readingTime: "8 min",
     status: "Rascunho editorial",
     publishedAt: "2026-07-21",
     sections: [
@@ -77,7 +77,6 @@ export const articles: Article[] = [
     title: "BI no agronegócio: conectando safra, margem, estoque e crédito",
     description: "Como organizar uma visão gerencial para operações complexas de distribuição de insumos.",
     category: "Agronegócio",
-    readingTime: "9 min",
     status: "Rascunho editorial",
     publishedAt: "2026-07-21",
     sections: [
@@ -91,7 +90,6 @@ export const articles: Article[] = [
     title: "Cinco sinais de que o custo Azure precisa de governança",
     description: "Indícios de recursos ociosos, falta de orçamento e crescimento de consumo sem explicação.",
     category: "Azure",
-    readingTime: "6 min",
     status: "Rascunho editorial",
     publishedAt: "2026-07-21",
     sections: [
@@ -105,7 +103,6 @@ export const articles: Article[] = [
     title: "Automação de processos: o que priorizar primeiro",
     description: "Um critério simples para escolher fluxos com volume, repetição e risco relevantes.",
     category: "Automação",
-    readingTime: "5 min",
     status: "Rascunho editorial",
     publishedAt: "2026-07-21",
     sections: [
@@ -116,6 +113,19 @@ export const articles: Article[] = [
   },
 ];
 
+export const publishedArticles = articles.filter((article) => article.status === "Publicado");
+
+export const hasPublishedArticles = publishedArticles.length > 0;
+
 export function getArticleBySlug(slug: string) {
-  return articles.find((article) => article.slug === slug);
+  return publishedArticles.find((article) => article.slug === slug);
+}
+
+/** Tempo de leitura calculado pelo texto real, a cerca de 200 palavras por minuto. */
+export function readingMinutes(article: Article) {
+  const words = [article.title, article.description, ...article.sections.flatMap(({ heading, paragraphs }) => [heading, ...paragraphs])]
+    .join(" ")
+    .split(/\s+/)
+    .filter(Boolean).length;
+  return Math.max(1, Math.round(words / 200));
 }

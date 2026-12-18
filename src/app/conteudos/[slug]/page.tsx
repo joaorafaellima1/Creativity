@@ -4,22 +4,19 @@ import { notFound } from "next/navigation";
 import { ArrowRight } from "lucide-react";
 import { JsonLd } from "@/components/seo/JsonLd";
 import { PageIntro } from "@/components/ui/PageIntro";
-import { articles, getArticleBySlug } from "@/data/articles";
+import { getArticleBySlug, publishedArticles, readingMinutes } from "@/data/articles";
 import { breadcrumbSchema, createMetadata } from "@/lib/seo";
 
 type Props = { params: Promise<{ slug: string }> };
 
 export function generateStaticParams() {
-  return articles.map(({ slug }) => ({ slug }));
+  return publishedArticles.map(({ slug }) => ({ slug }));
 }
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const article = getArticleBySlug((await params).slug);
   if (!article) return {};
-  return {
-    ...createMetadata({ title: article.title, description: article.description, path: `/conteudos/${article.slug}` }),
-    robots: { index: false, follow: true },
-  };
+  return createMetadata({ title: article.title, description: article.description, path: `/conteudos/${article.slug}` });
 }
 
 export default async function ArticlePage({ params }: Props) {
@@ -28,7 +25,7 @@ export default async function ArticlePage({ params }: Props) {
   return (
     <article>
       <PageIntro items={[{ label: "Conteúdos", href: "/conteudos" }, { label: article.category }]} title={article.title} description={article.description}>
-        <p className="text-sm text-blue-900">{article.status} · {article.readingTime} de leitura</p>
+        <p className="text-sm text-blue-900">{readingMinutes(article)} min de leitura</p>
       </PageIntro>
       <div className="site-container site-band max-w-[820px]">
         <div className="grid gap-9">
@@ -40,7 +37,7 @@ export default async function ArticlePage({ params }: Props) {
           ))}
         </div>
         <div className="mt-10 border-t border-line pt-6">
-          <Link className="site-text-link" href="/contato">Conversar sobre o seu cenário <ArrowRight aria-hidden size={16} /></Link>
+          <Link className="site-text-link" href="/contato">Falar com um especialista <ArrowRight aria-hidden size={16} /></Link>
         </div>
       </div>
       <JsonLd data={breadcrumbSchema([{ name: "Início", path: "/" }, { name: "Conteúdos", path: "/conteudos" }, { name: article.title, path: `/conteudos/${article.slug}` }])} />

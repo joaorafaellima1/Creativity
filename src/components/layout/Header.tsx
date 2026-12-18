@@ -6,11 +6,12 @@ import { ArrowRight, ChevronDown, Menu, X } from "lucide-react";
 import { useRef, useState } from "react";
 import { Logo } from "@/components/layout/Logo";
 import { Icon } from "@/components/ui/Icon";
+import { hasPublishedArticles } from "@/data/articles";
 import { portfolioPillars } from "@/data/portfolio";
 
 const links = [
-  ["Segmentos", "/segmentos"], ["Como trabalhamos", "/metodologia"],
-  ["Conteúdos", "/conteudos"], ["Sobre", "/sobre"],
+  ["Segmentos", "/segmentos"], ["Metodologia", "/metodologia"],
+  ...(hasPublishedArticles ? [["Conteúdos", "/conteudos"]] : []), ["Sobre", "/sobre"],
 ];
 
 export function Header() {
@@ -64,7 +65,7 @@ function Navigation({ pathname }: { pathname: string }) {
         </nav>
 
         <Link className="site-button hidden lg:inline-flex" data-analytics-event="header_contact_click" href="/contato">
-          Falar com a Creativity <ArrowRight aria-hidden size={16} />
+          Falar com um especialista <ArrowRight aria-hidden size={16} />
         </Link>
         <button aria-controls="mobile-navigation" aria-expanded={mobileOpen} aria-label={mobileOpen ? "Fechar menu" : "Abrir menu"} className="grid size-11 shrink-0 cursor-pointer place-items-center rounded-md border border-line lg:hidden" onClick={() => setMobileOpen(!mobileOpen)} ref={mobileButton} type="button">
           {mobileOpen ? <X aria-hidden size={20} /> : <Menu aria-hidden size={20} />}
@@ -74,10 +75,19 @@ function Navigation({ pathname }: { pathname: string }) {
       <div className="absolute inset-x-0 top-full max-h-[calc(100dvh-72px)] overflow-y-auto border-b border-line bg-white shadow-xl lg:hidden" id="mobile-navigation" hidden={!mobileOpen}>
         <nav aria-label="Menu móvel" className="site-container grid gap-2 py-4">
           <Link className="mobile-link" href="/solucoes" onClick={() => setMobileOpen(false)}>Soluções</Link>
+          <ul aria-label="Áreas de solução" className="mb-2 grid gap-1 border-l border-line pl-3">
+            {portfolioPillars.map((pillar) => (
+              <li key={pillar.id}>
+                <Link className="flex min-h-11 items-center gap-3 rounded-md px-3 text-[0.9375rem] text-neutral-700 hover:bg-mist hover:text-blue-700" href={`/solucoes#${pillar.id}`} onClick={() => setMobileOpen(false)}>
+                  <Icon className="size-4 shrink-0 text-blue-700" name={pillar.icon} /> {pillar.name}
+                </Link>
+              </li>
+            ))}
+          </ul>
           {links.map(([label, href]) => (
             <Link aria-current={current(href) ? "page" : undefined} className="mobile-link" href={href} key={href} onClick={() => setMobileOpen(false)}>{label}</Link>
           ))}
-          <Link className="site-button mt-3" href="/contato" onClick={() => setMobileOpen(false)}>Falar com a Creativity <ArrowRight aria-hidden size={16} /></Link>
+          <Link className="site-button mt-3" href="/contato" onClick={() => setMobileOpen(false)}>Falar com um especialista <ArrowRight aria-hidden size={16} /></Link>
         </nav>
       </div>
     </header>

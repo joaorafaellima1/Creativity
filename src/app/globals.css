@@ -30,6 +30,10 @@
   --color-blue-700: #005489;
   --color-blue-800: #003d6c;
   --color-blue-900: #092c4b;
+
+  /* Menor tamanho de texto do site: 13 px em vez dos 12 px padrão do Tailwind. */
+  --text-xs: 0.8125rem;
+  --text-xs--line-height: 1.25rem;
 }
 
 body {
@@ -75,7 +79,7 @@ body {
   }
 
   .site-band { padding-block: 4rem; }
-  .site-kicker { font-size: 0.75rem; font-weight: 700; text-transform: uppercase; }
+  .site-kicker { font-size: 0.8125rem; font-weight: 700; text-transform: uppercase; }
   .site-title { font-size: 2.25rem; font-weight: 600; line-height: 1.12; overflow-wrap: break-word; }
 
   .site-button {
@@ -102,6 +106,8 @@ body {
   .site-button-signal:hover { background: #58ddd9; }
   .site-button-outline { border-color: rgb(255 255 255 / 0.55); background: transparent; color: white; }
   .site-button-outline:hover { background: rgb(255 255 255 / 0.12); }
+  .site-button-outline-dark { border-color: var(--brand-navy); background: white; color: var(--brand-navy); }
+  .site-button-outline-dark:hover { background: var(--color-mist); }
 
   .site-text-link {
     display: inline-flex;
