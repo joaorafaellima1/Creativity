@@ -160,11 +160,7 @@ export async function diagnoseIngram() {
   let sku: string | undefined;
   const variants: [string, string, Record<string, string>][] = [
     ["catalogo_notebook", "notebook", {}],
-    ["catalogo_notebook_any", "notebook", { type: "Any" }],
-    ["catalogo_hp", "HP", {}],
-    ["catalogo_vendor_hp", "", { vendor: "HP" }],
     ["catalogo_sem_filtro", "", {}],
-    ["catalogo_monitor_ptbr", "monitor", { acceptLanguage: "pt-BR" }],
   ];
   for (const [step, keyword, extra] of variants) {
     await run(step, async () => {
