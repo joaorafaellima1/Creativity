@@ -62,3 +62,19 @@ test("GA4 mede WhatsApp, e-mail e diagnóstico", () => {
   assert.match(diagnostic, /"diagnostic_complete"/);
   assert.match(read("src/config/company.ts"), /googleAnalyticsId: "(?:G-[A-Z0-9]+)?"/);
 });
+
+test("loja aplica margem, respeita o MAP e esconde o custo", async () => {
+  const { salePrice, parseMarkup, stockLabel } = await import("../src/lib/store/pricing.mjs");
+  assert.equal(salePrice({ customerPrice: 100 }, 20), 120);
+  assert.equal(salePrice({ customerPrice: 100, mapPrice: 150 }, 20), 150);
+  assert.equal(salePrice({ customerPrice: 0 }, 20), null);
+  assert.equal(salePrice({}, 20), null);
+  assert.equal(parseMarkup("15,5"), 15.5);
+  assert.equal(parseMarkup("abc"), 20);
+  assert.equal(stockLabel({ available: true, totalAvailability: 50 }).status, "disponivel");
+  assert.equal(stockLabel({ available: false, totalAvailability: 0 }).status, "consulta");
+  const page = read("src/app/loja/page.tsx");
+  assert.doesNotMatch(page, /customerPrice/);
+  assert.doesNotMatch(read("src/components/store/QuoteRequest.tsx"), /INGRAM_/);
+  assert.match(read("src/lib/store/ingram.ts"), /process\.env\.INGRAM_CLIENT_SECRET/);
+});
