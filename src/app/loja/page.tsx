@@ -101,16 +101,16 @@ export default async function StorePage({ searchParams }: Props) {
               <ul className="mt-4 grid gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
                 {catalog.products.map((product) => (
                   <li className="flex flex-col rounded-lg border border-line bg-white p-5" key={product.sku}>
-                    <div className="mb-4 grid aspect-[4/3] place-items-center overflow-hidden rounded-md bg-mist">
+                    <Link aria-hidden className="mb-4 grid aspect-[4/3] place-items-center overflow-hidden rounded-md bg-mist" href={`/loja/produto/${encodeURIComponent(product.sku)}`} tabIndex={-1}>
                       {product.image ? (
                         // eslint-disable-next-line @next/next/no-img-element -- imagem externa do Icecat
                         <img alt="" className="size-full object-contain p-2" decoding="async" loading="lazy" src={product.image} />
                       ) : (
                         <CategoryIcon category={`${product.category ?? ""} ${product.name}`} />
                       )}
-                    </div>
+                    </Link>
                     <p className="text-xs font-semibold uppercase text-blue-700">{product.brand || "Fabricante"}{product.category ? ` · ${product.category}` : ""}</p>
-                    <h2 className="mt-2 line-clamp-3 font-semibold leading-6 text-ink">{product.name}</h2>
+                    <h2 className="mt-2 line-clamp-3 font-semibold leading-6 text-ink"><Link className="hover:text-blue-700 hover:underline" href={`/loja/produto/${encodeURIComponent(product.sku)}`}>{product.name}</Link></h2>
                     <p className="mt-2 text-xs text-neutral-600">Cód. {product.vendorPartNumber || product.sku}</p>
                     <div className="mt-auto pt-4">
                       <p className="text-xl font-semibold text-ink">{product.price !== null ? priceBRL(product.price) : "Sob consulta"}</p>

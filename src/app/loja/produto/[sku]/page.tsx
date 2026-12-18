@@ -1,0 +1,141 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { cookies } from "next/headers";
+import { ArrowLeft, ArrowRight, Package } from "lucide-react";
+import { AddToQuoteButton } from "@/components/store/AddToQuoteButton";
+import { CartLink } from "@/components/store/CartLink";
+import { StateSelect } from "@/components/store/StateSelect";
+import { Breadcrumbs } from "@/components/ui/Breadcrumbs";
+import { priceBRL } from "@/lib/format";
+import { createMetadata } from "@/lib/seo";
+import { getProduct } from "@/lib/store/catalog";
+import { normalizeState, stateCookie } from "@/lib/store/cnpj.mjs";
+
+export const dynamic = "force-dynamic";
+
+type Props = { params: Promise<{ sku: string }> };
+
+export async function generateMetadata({ params }: Props): Promise<Metadata> {
+  const { sku } = await params;
+  return createMetadata({
+    title: `Produto ${decodeURIComponent(sku)}`,
+    description: "Preço, estoque e especificações do produto na loja da Creativity.",
+    path: `/loja/produto/${sku}`,
+  });
+}
+
+export default async function ProductPage({ params }: Props) {
+  const sku = decodeURIComponent((await params).sku).slice(0, 40);
+  const shipToState = normalizeState((await cookies()).get(stateCookie)?.value);
+  let product: Awaited<ReturnType<typeof getProduct>>;
+  try {
+    product = await getProduct(sku, shipToState);
+  } catch {
+    return (
+      <section className="site-band">
+        <div className="site-container">
+          <p className="rounded-md bg-red-50 px-4 py-3 text-red-900" role="alert">Não foi possível consultar este produto agora. Tente novamente em alguns minutos.</p>
+          <Link className="site-text-link mt-6" href="/loja"><ArrowLeft aria-hidden size={16} /> Voltar para a loja</Link>
+        </div>
+      </section>
+    );
+  }
+  if (!product) notFound();
+
+  const images = product.content?.images.length ? product.content.images : product.image ? [product.image] : [];
+
+  return (
+    <section className="site-band">
+      <div className="site-container">
+        <Breadcrumbs items={[{ label: "Loja", href: "/loja" }, { label: product.vendorPartNumber || product.sku }]} />
+        <div className="grid gap-10 lg:grid-cols-[1fr_1fr]">
+          <div>
+            <div className="grid aspect-square place-items-center overflow-hidden rounded-lg border border-line bg-mist">
+              {images[0] ? (
+                // eslint-disable-next-line @next/next/no-img-element -- imagem externa do Icecat
+                <img alt={product.name} className="size-full object-contain p-6" src={images[0]} />
+              ) : (
+                <Package aria-hidden className="text-blue-700/50" size={96} strokeWidth={1.2} />
+              )}
+            </div>
+            {images.length > 1 && (
+              <ul className="mt-3 grid grid-cols-4 gap-3">
+                {images.slice(1, 8).map((src) => (
+                  <li className="aspect-square overflow-hidden rounded-md border border-line bg-white" key={src}>
+                    {/* eslint-disable-next-line @next/next/no-img-element -- imagem externa do Icecat */}
+                    <img alt="" className="size-full object-contain p-1" loading="lazy" src={src} />
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+
+          <div>
+            <p className="text-sm font-semibold uppercase text-blue-700">{product.brand}{product.category ? ` · ${product.category}` : ""}</p>
+            <h1 className="mt-2 text-2xl font-semibold leading-tight text-ink sm:text-3xl">{product.name}</h1>
+            {product.description && product.description !== product.name && <p className="mt-3 leading-7 text-neutral-700">{product.description}</p>}
+
+            <div className="mt-6 rounded-lg border border-line bg-white p-5">
+              <div className="flex flex-wrap items-center justify-between gap-4">
+                <p className="text-3xl font-semibold text-ink">{product.price !== null ? priceBRL(product.price) : "Sob consulta"}</p>
+                <StateSelect value={shipToState} />
+              </div>
+              <p className={`mt-2 text-sm ${product.stock.status === "disponivel" ? "text-emerald-700" : "text-neutral-700"}`}>
+                {product.stock.label}{product.quantity ? ` · ${product.quantity} unidades disponíveis no distribuidor` : ""}
+              </p>
+              <AddToQuoteButton product={{ sku: product.sku, name: product.name, brand: product.brand, price: product.price, state: shipToState }} />
+              <div className="mt-3"><CartLink /></div>
+              <p className="mt-4 text-xs leading-5 text-neutral-700">Venda exclusiva para empresas com CNPJ. Preço para entrega em {shipToState}, sujeito a confirmação de estoque, frete e impostos.</p>
+            </div>
+
+            {product.content?.summary && (
+              <div className="mt-8">
+                <h2 className="text-xl font-semibold text-ink">Descrição</h2>
+                <p className="mt-3 whitespace-pre-line leading-7 text-neutral-700">{product.content.summary}</p>
+              </div>
+            )}
+
+            {product.facts.length > 0 && (
+              <div className="mt-8">
+                <h2 className="text-xl font-semibold text-ink">Informações do produto</h2>
+                <dl className="mt-3 divide-y divide-line border-y border-line text-sm">
+                  {product.facts.map((fact) => (
+                    <div className="grid grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)] gap-4 py-2.5" key={fact.label}>
+                      <dt className="font-semibold text-ink">{fact.label}</dt>
+                      <dd className="break-words text-neutral-700">{fact.value}</dd>
+                    </div>
+                  ))}
+                </dl>
+              </div>
+            )}
+          </div>
+        </div>
+
+        {product.content?.specs.length ? (
+          <div className="mt-12">
+            <h2 className="text-2xl font-semibold text-ink">Especificações técnicas</h2>
+            <div className="mt-4 grid gap-6 md:grid-cols-2">
+              {product.content.specs.map((group) => (
+                <div key={group.group}>
+                  <h3 className="font-semibold text-blue-700">{group.group}</h3>
+                  <dl className="mt-2 divide-y divide-line border-y border-line text-sm">
+                    {group.items.map((item) => (
+                      <div className="grid grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)] gap-4 py-2" key={item.name}>
+                        <dt className="text-neutral-700">{item.name}</dt>
+                        <dd className="break-words text-ink">{item.value}</dd>
+                      </div>
+                    ))}
+                  </dl>
+                </div>
+              ))}
+            </div>
+            <p className="mt-4 text-xs text-neutral-600">Especificações fornecidas pelo fabricante via Icecat.</p>
+          </div>
+        ) : null}
+
+        <Link className="site-text-link mt-12" href="/loja">Ver mais produtos <ArrowRight aria-hidden size={16} /></Link>
+      </div>
+    </section>
+  );
+}

@@ -1,5 +1,5 @@
 import { demoProducts } from "@/data/store";
-import { getProductImage } from "@/lib/store/icecat";
+import { getProductContent, getProductImage, type ProductContent } from "@/lib/store/icecat";
 import { getIngramConfig, getIngramPriceAndAvailability, IngramError, searchIngramCatalog } from "@/lib/store/ingram";
 import { parseMarkup, salePrice, stockLabel } from "@/lib/store/pricing.mjs";
 
@@ -86,4 +86,65 @@ function demoCatalog(query: string, page: number): CatalogResult {
     : demoProducts;
   const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
   return { mode: "demo", query, page, totalPages, total: filtered.length, products: filtered.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE) };
+}
+
+export type ProductDetail = StoreProduct & {
+  description?: string;
+  upc?: string;
+  productType?: string;
+  /** Quantidade disponível na Ingram no momento da consulta. */
+  quantity?: number;
+  facts: { label: string; value: string }[];
+  content: ProductContent | null;
+};
+
+/** Página do produto: dados da Ingram (busca pelo código), preço/estoque pela UF e ficha do Icecat. */
+export async function getProduct(sku: string, shipToState: string): Promise<ProductDetail | null> {
+  const mode = getStoreMode();
+  if (mode === "off") return null;
+  if (mode === "demo") {
+    const product = demoProducts.find((item) => item.sku === sku);
+    return product ? { ...product, facts: [], content: null } : null;
+  }
+  const config = getIngramConfig()!;
+  try {
+    const search = await searchIngramCatalog(config, sku, 1, 10);
+    const item = search.catalog?.find((entry) => entry.ingramPartNumber?.toUpperCase() === sku.toUpperCase());
+    if (!item) return null;
+    const [[pna], content] = await Promise.all([
+      getIngramPriceAndAvailability(config, [item.ingramPartNumber!], shipToState),
+      getProductContent({ gtin: item.upcCode, brand: item.vendorName, code: item.vendorPartNumber }),
+    ]);
+    const sellable = pna?.pricing?.currencyCode ? ["BRL", "BRR"].includes(pna.pricing.currencyCode) : true;
+    return {
+      sku: item.ingramPartNumber!,
+      vendorPartNumber: item.vendorPartNumber,
+      name: item.description || item.vendorPartNumber || item.ingramPartNumber!,
+      brand: item.vendorName,
+      category: item.subCategory || item.category,
+      image: content?.images[0] ?? null,
+      price: pna?.pricing && sellable ? salePrice(pna.pricing, parseMarkup(process.env.STORE_MARKUP_PERCENT)) : null,
+      stock: stockLabel(pna?.availability),
+      description: item.extraDescription,
+      upc: item.upcCode,
+      productType: item.productType,
+      quantity: pna?.availability?.totalAvailability,
+      facts: [
+        item.vendorName && { label: "Fabricante", value: item.vendorName },
+        item.vendorPartNumber && { label: "Código do fabricante", value: item.vendorPartNumber },
+        { label: "Código Ingram", value: item.ingramPartNumber! },
+        item.upcCode && { label: "Código de barras (EAN/UPC)", value: item.upcCode },
+        (item.category || item.subCategory) && { label: "Categoria", value: [item.category, item.subCategory].filter(Boolean).join(" › ") },
+        item.productType && { label: "Tipo", value: item.productType },
+        item.hasWarranty === "True" && { label: "Garantia", value: "Garantia do fabricante" },
+        item.directShip === "True" && { label: "Envio", value: "Enviado direto pelo fabricante" },
+        pna?.returnableProduct === false && { label: "Devolução", value: "Produto não retornável" },
+        item.newProduct === "True" && { label: "Lançamento", value: "Produto novo no catálogo" },
+      ].filter((fact): fact is { label: string; value: string } => Boolean(fact)),
+      content,
+    };
+  } catch (error) {
+    console.error("[loja] produto", error instanceof IngramError ? `${error.status} ${error.message} ${error.detail}` : error);
+    throw error;
+  }
 }

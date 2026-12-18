@@ -25,6 +25,9 @@ export type IngramCatalogItem = {
   productType?: string;
   type?: string;
   discontinued?: string;
+  directShip?: string;
+  hasWarranty?: string;
+  newProduct?: string;
 };
 
 export type IngramSearchResponse = {
@@ -38,6 +41,7 @@ export type IngramPriceAvailability = {
   ingramPartNumber?: string;
   productStatusCode?: string;
   productAuthorized?: boolean;
+  returnableProduct?: boolean;
   pricing?: { currencyCode?: string; customerPrice?: number; mapPrice?: number; retailPrice?: number };
   availability?: { available?: boolean; totalAvailability?: number };
 };
