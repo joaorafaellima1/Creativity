@@ -49,6 +49,8 @@ INGRAM_SENDER_ID=Creativity-Loja
 STORE_MARKUP_PERCENT=20
 STORE_DEMO=
 STORE_STATUS_TOKEN=
+ICECAT_USERNAME=
+ICECAT_API_TOKEN=
 ```
 
 Sem endpoint de formulário, os contatos continuam pelo WhatsApp. Analytics é opcional e depende do consentimento do visitante.
@@ -62,6 +64,8 @@ A rota `/loja` busca catálogo, preço e estoque na [Reseller API v6 da Ingram M
 - `INGRAM_ENVIRONMENT`: `sandbox` para testes, `production` depois que a Ingram aprovar o app.
 - `STORE_MARKUP_PERCENT`: margem aplicada sobre o custo da Ingram. O preço nunca fica abaixo do MAP do fabricante. O custo não é enviado ao navegador.
 - `NEXT_PUBLIC_STORE_ENABLED=true`: mostra "Loja" no menu e no sitemap. Como é uma variável pública, exige novo build.
+- `ICECAT_USERNAME` e `ICECAT_API_TOKEN`: conta gratuita do Open Icecat (icecat.biz), usada para buscar as fotos dos produtos pelo código de barras ou pela marca + código do fabricante. Sem foto, aparece o ícone da categoria.
+- A loja vende só para CNPJ (validado no orçamento), e o preço da Ingram é consultado com a UF de entrega (`shiptostatebrazil`). A UF padrão é PR, e o visitante pode trocar no seletor "Entrega em".
 - `STORE_STATUS_TOKEN`: senha livre para abrir `/api/loja/status?token=...`, que mostra em qual etapa a conexão com a Ingram falha. Sem ela, a rota responde 404.
 - A Ingram Brasil devolve preços com moeda `BRR` (real) e não aceita o filtro `type=Any` na busca.
 - `STORE_DEMO=true`: mostra produtos de demonstração quando as credenciais ainda não existem. Sem credenciais e sem essa variável, a loja exibe "Catálogo em implantação".

@@ -1,14 +1,17 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ArrowLeft, ArrowRight, Info, Search } from "lucide-react";
+import { cookies } from "next/headers";
+import { ArrowLeft, ArrowRight, HardDrive, Info, KeyRound, Laptop, Monitor, Network, Package, Printer, Search, ShieldCheck, Smartphone, Zap } from "lucide-react";
 import { CommercialCta } from "@/components/marketing/CommercialCta";
 import { AddToQuoteButton } from "@/components/store/AddToQuoteButton";
 import { CartLink } from "@/components/store/CartLink";
+import { StateSelect } from "@/components/store/StateSelect";
 import { PageIntro } from "@/components/ui/PageIntro";
 import { defaultStoreQuery, storeShortcuts } from "@/data/store";
 import { priceBRL } from "@/lib/format";
 import { createMetadata } from "@/lib/seo";
 import { getCatalog } from "@/lib/store/catalog";
+import { normalizeState, stateCookie } from "@/lib/store/cnpj.mjs";
 
 export const dynamic = "force-dynamic";
 
@@ -27,7 +30,8 @@ export default async function StorePage({ searchParams }: Props) {
   const typed = first(params.q).trim().slice(0, 80);
   const query = typed || defaultStoreQuery;
   const page = Math.max(1, Math.min(200, Number.parseInt(first(params.pagina), 10) || 1));
-  const catalog = await getCatalog(query, page);
+  const shipToState = normalizeState((await cookies()).get(stateCookie)?.value);
+  const catalog = await getCatalog(query, page, shipToState);
   const pageHref = (target: number) => `/loja?${new URLSearchParams({ ...(typed ? { q: typed } : {}), pagina: String(target) })}`;
 
   return (
@@ -50,6 +54,7 @@ export default async function StorePage({ searchParams }: Props) {
             </div>
           ) : (
             <>
+              <div className="mb-4 flex justify-end"><StateSelect value={shipToState} /></div>
               <form action="/loja" className="flex flex-col gap-3 sm:flex-row" role="search">
                 <label className="sr-only" htmlFor="store-search">Buscar produtos</label>
                 <input
@@ -96,13 +101,21 @@ export default async function StorePage({ searchParams }: Props) {
               <ul className="mt-4 grid gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
                 {catalog.products.map((product) => (
                   <li className="flex flex-col rounded-lg border border-line bg-white p-5" key={product.sku}>
+                    <div className="mb-4 grid aspect-[4/3] place-items-center overflow-hidden rounded-md bg-mist">
+                      {product.image ? (
+                        // eslint-disable-next-line @next/next/no-img-element -- imagem externa do Icecat
+                        <img alt="" className="size-full object-contain p-2" decoding="async" loading="lazy" src={product.image} />
+                      ) : (
+                        <CategoryIcon category={`${product.category ?? ""} ${product.name}`} />
+                      )}
+                    </div>
                     <p className="text-xs font-semibold uppercase text-blue-700">{product.brand || "Fabricante"}{product.category ? ` · ${product.category}` : ""}</p>
                     <h2 className="mt-2 line-clamp-3 font-semibold leading-6 text-ink">{product.name}</h2>
                     <p className="mt-2 text-xs text-neutral-600">Cód. {product.vendorPartNumber || product.sku}</p>
                     <div className="mt-auto pt-4">
                       <p className="text-xl font-semibold text-ink">{product.price !== null ? priceBRL(product.price) : "Sob consulta"}</p>
                       <p className={`mt-1 text-sm ${product.stock.status === "disponivel" ? "text-emerald-700" : "text-neutral-700"}`}>{product.stock.label}</p>
-                      <AddToQuoteButton product={{ sku: product.sku, name: product.name, brand: product.brand, price: product.price }} />
+                      <AddToQuoteButton product={{ sku: product.sku, name: product.name, brand: product.brand, price: product.price, state: shipToState }} />
                     </div>
                   </li>
                 ))}
@@ -116,7 +129,7 @@ export default async function StorePage({ searchParams }: Props) {
                 </nav>
               )}
 
-              <p className="mt-10 text-sm leading-6 text-neutral-700">Preços em reais para pessoa jurídica, sujeitos a confirmação de estoque, frete e impostos no fechamento do pedido.</p>
+              <p className="mt-10 text-sm leading-6 text-neutral-700">Venda exclusiva para empresas com CNPJ. Preços em reais para entrega em {shipToState}, sujeitos a confirmação de estoque, frete e impostos no fechamento do pedido.</p>
             </>
           )}
         </div>
@@ -124,4 +137,21 @@ export default async function StorePage({ searchParams }: Props) {
       <CommercialCta title="Precisa de um projeto completo?" description="Além do equipamento, a Creativity cuida da instalação, da configuração e do suporte." />
     </>
   );
+}
+
+const categoryIcons: [RegExp, typeof Laptop][] = [
+  [/notebook|laptop|note /i, Laptop],
+  [/tablet|smartphone|celular/i, Smartphone],
+  [/monitor|display|tv/i, Monitor],
+  [/impressora|printer|toner|cartucho/i, Printer],
+  [/switch|roteador|router|rede|wireless|access point/i, Network],
+  [/firewall|seguran|antiv/i, ShieldCheck],
+  [/nobreak|ups|energia|estabilizador/i, Zap],
+  [/ssd|hd |disco|storage|armazen|mem[oó]ria/i, HardDrive],
+  [/licen|software|microsoft|assinatura/i, KeyRound],
+];
+
+function CategoryIcon({ category }: { category: string }) {
+  const Icon = categoryIcons.find(([pattern]) => pattern.test(category))?.[1] ?? Package;
+  return <Icon aria-hidden className="text-blue-700/60" size={56} strokeWidth={1.4} />;
 }

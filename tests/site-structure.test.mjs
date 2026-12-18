@@ -78,3 +78,16 @@ test("loja aplica margem, respeita o MAP e esconde o custo", async () => {
   assert.doesNotMatch(read("src/components/store/QuoteRequest.tsx"), /INGRAM_/);
   assert.match(read("src/lib/store/ingram.ts"), /process\.env\.INGRAM_CLIENT_SECRET/);
 });
+
+test("orçamento da loja exige CNPJ válido", async () => {
+  const { isValidCnpj, formatCnpj, normalizeState } = await import("../src/lib/store/cnpj.mjs");
+  assert.equal(isValidCnpj("23.078.241/0001-59"), true);
+  assert.equal(isValidCnpj("23078241000159"), true);
+  assert.equal(isValidCnpj("23.078.241/0001-58"), false);
+  assert.equal(isValidCnpj("11.111.111/1111-11"), false);
+  assert.equal(formatCnpj("23078241000159"), "23.078.241/0001-59");
+  assert.equal(normalizeState("sp"), "SP");
+  assert.equal(normalizeState("XX"), "PR");
+  assert.match(read("src/components/store/QuoteRequest.tsx"), /isValidCnpj/);
+  assert.match(read("src/lib/store/ingram.ts"), /shiptostatebrazil/);
+});
