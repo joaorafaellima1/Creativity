@@ -153,7 +153,7 @@ export function MaturityDiagnostic() {
             <div className="grid grid-cols-5 gap-2" aria-label={`Nota para ${area}`}>
               {[1, 2, 3, 4, 5].map((score) => (
                 <label className={`grid h-11 min-w-0 cursor-pointer place-items-center rounded-md border text-sm font-semibold transition has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-blue-700 lg:w-11 ${answers[index] === score ? "border-blue-600 bg-blue-600 text-white" : "border-neutral-400 bg-white text-neutral-700 hover:border-blue-400"}`} key={score}>
-                  <input className="sr-only" type="radio" name={`question-${index}`} value={score} checked={answers[index] === score} onChange={() => setAnswers((current) => current.map((answer, answerIndex) => answerIndex === index ? score : answer))} />
+                  <input className="sr-only" type="radio" name={`question-${index}`} value={score} checked={answers[index] === score} onChange={() => { if (answeredCount === 0) trackEvent("diagnostic_start"); setAnswers((current) => current.map((answer, answerIndex) => answerIndex === index ? score : answer)); }} />
                   {score}
                 </label>
               ))}
