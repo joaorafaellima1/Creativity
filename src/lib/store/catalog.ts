@@ -47,7 +47,8 @@ export async function getCatalog(query: string, page: number): Promise<CatalogRe
     const bySku = new Map(prices.map((entry) => [entry.ingramPartNumber, entry]));
     const products = items.map<StoreProduct>((item) => {
       const pna = bySku.get(item.ingramPartNumber);
-      const sellable = pna?.pricing?.currencyCode ? pna.pricing.currencyCode === "BRL" : true;
+      // A Ingram Brasil devolve "BRR" como código do real.
+      const sellable = pna?.pricing?.currencyCode ? ["BRL", "BRR"].includes(pna.pricing.currencyCode) : true;
       return {
         sku: item.ingramPartNumber!,
         vendorPartNumber: item.vendorPartNumber,
