@@ -83,7 +83,7 @@ export default async function StorePage({ searchParams }: Props) {
           {promises.map(({ icon: Icon, title, text }) => (
             <li className="flex items-start gap-3" key={title}>
               <Icon aria-hidden className="mt-0.5 shrink-0 text-blue-700" size={22} />
-              <span className="text-sm leading-5"><strong className="block text-ink">{title}</strong><span className="text-neutral-700">{text}</span></span>
+              <span className="text-sm leading-5"><strong className="block text-ink">{title}</strong><span className="hidden text-neutral-700 sm:inline">{text}</span></span>
             </li>
           ))}
         </ul>

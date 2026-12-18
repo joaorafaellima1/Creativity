@@ -13,7 +13,7 @@ export function CartBar() {
   const total = cartTotal(items);
   return (
     <div className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-white/95 shadow-[0_-8px_24px_rgb(9_44_75/0.08)] backdrop-blur">
-      <div className="site-container flex items-center justify-between gap-4 py-3">
+      <div className="site-container flex items-center justify-between gap-4 py-3 pr-20 lg:pr-24">
         <p className="flex items-center gap-3 text-sm text-ink">
           <span className="grid size-10 place-items-center rounded-full bg-blue-50 text-blue-700"><ShoppingCart aria-hidden size={18} /></span>
           <span>
