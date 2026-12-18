@@ -124,8 +124,8 @@ async function ingramFetch<T>(config: IngramConfig, path: string, init: RequestI
   return (await response.json()) as T;
 }
 
-export function searchIngramCatalog(config: IngramConfig, keyword: string, pageNumber: number, pageSize: number) {
-  const params = new URLSearchParams({ pageNumber: String(pageNumber), pageSize: String(pageSize), type: "Any" });
+export function searchIngramCatalog(config: IngramConfig, keyword: string, pageNumber: number, pageSize: number, extra: Record<string, string> = {}) {
+  const params = new URLSearchParams({ pageNumber: String(pageNumber), pageSize: String(pageSize), ...extra });
   if (keyword) params.set("keyword", keyword);
   return ingramFetch<IngramSearchResponse>(config, `/resellers/v6/catalog?${params}`, { method: "GET", revalidate: 600 });
 }
@@ -158,11 +158,21 @@ export async function diagnoseIngram() {
   cachedToken = undefined;
   if (!(await run("token", async () => { await getAccessToken(config); return undefined; }))) return { ...summary, steps };
   let sku: string | undefined;
-  await run("catalogo", async () => {
-    const result = await searchIngramCatalog(config, "notebook", 1, 5);
-    sku = result.catalog?.find((item) => item.ingramPartNumber)?.ingramPartNumber;
-    return `${result.recordsFound ?? 0} resultados`;
-  });
+  const variants: [string, string, Record<string, string>][] = [
+    ["catalogo_notebook", "notebook", {}],
+    ["catalogo_notebook_any", "notebook", { type: "Any" }],
+    ["catalogo_hp", "HP", {}],
+    ["catalogo_vendor_hp", "", { vendor: "HP" }],
+    ["catalogo_sem_filtro", "", {}],
+    ["catalogo_monitor_ptbr", "monitor", { acceptLanguage: "pt-BR" }],
+  ];
+  for (const [step, keyword, extra] of variants) {
+    await run(step, async () => {
+      const result = await searchIngramCatalog(config, keyword, 1, 5, extra);
+      sku ??= result.catalog?.find((item) => item.ingramPartNumber)?.ingramPartNumber;
+      return `${result.recordsFound ?? 0} resultados; exemplo: ${result.catalog?.[0]?.description?.slice(0, 60) ?? "-"}`;
+    });
+  }
   if (sku) await run("preco_estoque", async () => {
     const [entry] = await getIngramPriceAndAvailability(config, [sku!]);
     return entry ? `moeda ${entry.pricing?.currencyCode ?? "?"}, status ${entry.productStatusCode ?? "?"}, disponível ${entry.availability?.available ?? "?"}` : "sem retorno";
