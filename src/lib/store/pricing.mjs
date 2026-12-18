@@ -27,3 +27,13 @@ export function stockLabel(availability) {
   if (availability.available && total > 0) return { status: "disponivel", label: total > 10 ? "Em estoque" : `Últimas ${total} unidades` };
   return { status: "consulta", label: "Sob encomenda" };
 }
+
+/**
+ * Margem por categoria: a primeira regra cujo termo aparece na categoria/subcategoria do produto vence.
+ * Sem regra correspondente, usa a margem padrão (STORE_MARKUP_PERCENT).
+ */
+export function markupFor(categoryText, rules, fallback) {
+  const text = String(categoryText ?? "").toLowerCase();
+  const rule = rules.find((entry) => entry.terms.some((term) => text.includes(term.toLowerCase())));
+  return rule && Number.isFinite(rule.percent) ? rule.percent : fallback;
+}

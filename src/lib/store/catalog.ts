@@ -1,7 +1,8 @@
 import { demoProducts } from "@/data/store";
 import { getProductContent, getProductImage, type ProductContent } from "@/lib/store/icecat";
 import { getIngramConfig, getIngramPriceAndAvailability, IngramError, searchIngramCatalog } from "@/lib/store/ingram";
-import { parseMarkup, salePrice, stockLabel } from "@/lib/store/pricing.mjs";
+import { categoryMargins } from "@/data/store-margins";
+import { markupFor, parseMarkup, salePrice, stockLabel } from "@/lib/store/pricing.mjs";
 
 export type StoreProduct = {
   sku: string;
@@ -60,7 +61,7 @@ export async function getCatalog(query: string, page: number, shipToState: strin
         name: item.description || item.vendorPartNumber || item.ingramPartNumber!,
         brand: item.vendorName,
         category: item.subCategory || item.category,
-        price: pna?.pricing && sellable ? salePrice(pna.pricing, markup) : null,
+        price: pna?.pricing && sellable ? salePrice(pna.pricing, markupFor(`${item.category ?? ""} ${item.subCategory ?? ""}`, categoryMargins, markup)) : null,
         stock: stockLabel(pna?.availability),
       };
       return { product, item };
@@ -123,7 +124,7 @@ export async function getProduct(sku: string, shipToState: string): Promise<Prod
       brand: item.vendorName,
       category: item.subCategory || item.category,
       image: content?.images[0] ?? null,
-      price: pna?.pricing && sellable ? salePrice(pna.pricing, parseMarkup(process.env.STORE_MARKUP_PERCENT)) : null,
+      price: pna?.pricing && sellable ? salePrice(pna.pricing, markupFor(`${item.category ?? ""} ${item.subCategory ?? ""}`, categoryMargins, parseMarkup(process.env.STORE_MARKUP_PERCENT))) : null,
       stock: stockLabel(pna?.availability),
       description: item.extraDescription,
       upc: item.upcCode,

@@ -91,3 +91,12 @@ test("orçamento da loja exige CNPJ válido", async () => {
   assert.match(read("src/components/store/QuoteRequest.tsx"), /isValidCnpj/);
   assert.match(read("src/lib/store/ingram.ts"), /shiptostatebrazil/);
 });
+
+test("margem por categoria usa a primeira regra e cai no padrão", async () => {
+  const { markupFor } = await import("../src/lib/store/pricing.mjs");
+  const rules = [{ terms: ["notebook"], percent: 12 }, { terms: ["monitor"], percent: 18 }];
+  assert.equal(markupFor("Notebook e Tablet", rules, 20), 12);
+  assert.equal(markupFor("TV, Monitor e Monitor Touch Monitor para Computador", rules, 20), 18);
+  assert.equal(markupFor("Impressora", rules, 20), 20);
+  assert.equal(markupFor(undefined, rules, 20), 20);
+});
