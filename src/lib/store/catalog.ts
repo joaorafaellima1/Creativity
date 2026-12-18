@@ -61,7 +61,7 @@ export async function getCatalog(query: string, page: number): Promise<CatalogRe
     const total = Number(search.recordsFound ?? products.length);
     return { ...base, products, totalPages: Math.max(1, Math.ceil(total / PAGE_SIZE)) };
   } catch (error) {
-    console.error("[loja] Ingram", error instanceof IngramError ? `${error.status} ${error.message}` : error);
+    console.error("[loja] Ingram", error instanceof IngramError ? `${error.status} ${error.message} ${error.detail}` : error);
     return { ...base, error: "Não foi possível consultar o catálogo agora. Tente novamente em alguns minutos ou fale com a Creativity." };
   }
 }

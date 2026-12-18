@@ -61,16 +61,22 @@ export function getIngramConfig(): IngramConfig | null {
 
 let cachedToken: { value: string; expiresAt: number } | undefined;
 
-async function getAccessToken(config: IngramConfig) {
-  if (cachedToken && cachedToken.expiresAt > Date.now() + 60_000) return cachedToken.value;
+async function requestToken(config: IngramConfig, method: "GET" | "POST") {
   const params = new URLSearchParams({ grant_type: "client_credentials", client_id: config.clientId, client_secret: config.clientSecret });
-  const response = await fetch(`${HOST}/oauth/oauth20/token?${params}`, {
-    method: "GET",
-    headers: { Accept: "application/json" },
+  return fetch(method === "GET" ? `${HOST}/oauth/oauth20/token?${params}` : `${HOST}/oauth/oauth20/token`, {
+    method,
+    headers: { Accept: "application/json", ...(method === "POST" ? { "Content-Type": "application/x-www-form-urlencoded" } : {}) },
+    body: method === "POST" ? params : undefined,
     cache: "no-store",
     signal: AbortSignal.timeout(10_000),
   });
-  if (!response.ok) throw new IngramError(`Falha na autenticação (${response.status})`, response.status);
+}
+
+async function getAccessToken(config: IngramConfig) {
+  if (cachedToken && cachedToken.expiresAt > Date.now() + 60_000) return cachedToken.value;
+  let response = await requestToken(config, "POST");
+  if (!response.ok) response = await requestToken(config, "GET");
+  if (!response.ok) throw new IngramError(`Falha na autenticação (${response.status})`, response.status, await errorDetail(response));
   const body = (await response.json()) as { access_token?: string; expires_in?: string | number };
   if (!body.access_token) throw new IngramError("A Ingram não devolveu o token de acesso", 502);
   const seconds = Number(body.expires_in) || 3600;
@@ -78,8 +84,17 @@ async function getAccessToken(config: IngramConfig) {
   return cachedToken.value;
 }
 
+/** Trecho da mensagem de erro da Ingram, sem cabeçalhos nem credenciais, para diagnóstico. */
+async function errorDetail(response: Response) {
+  try {
+    return (await response.text()).replace(/\s+/g, " ").slice(0, 400);
+  } catch {
+    return "";
+  }
+}
+
 export class IngramError extends Error {
-  constructor(message: string, readonly status: number) {
+  constructor(message: string, readonly status: number, readonly detail = "") {
     super(message);
     this.name = "IngramError";
   }
@@ -104,7 +119,7 @@ async function ingramFetch<T>(config: IngramConfig, path: string, init: RequestI
     ...(revalidate ? { next: { revalidate } } : { cache: "no-store" as const }),
   });
   if (response.status === 401) cachedToken = undefined;
-  if (!response.ok) throw new IngramError(`A Ingram respondeu ${response.status} em ${path.split("?")[0]}`, response.status);
+  if (!response.ok) throw new IngramError(`A Ingram respondeu ${response.status} em ${path.split("?")[0]}`, response.status, await errorDetail(response));
   if (response.status === 204) return {} as T;
   return (await response.json()) as T;
 }
@@ -123,4 +138,34 @@ export async function getIngramPriceAndAvailability(config: IngramConfig, partNu
     body: JSON.stringify({ products: partNumbers.slice(0, 50).map((ingramPartNumber) => ({ ingramPartNumber })) }),
   });
   return Array.isArray(result) ? result : [];
+}
+
+/** Diagnóstico passo a passo da conexão, usado por /api/loja/status. Não expõe credenciais. */
+export async function diagnoseIngram() {
+  const config = getIngramConfig();
+  if (!config) return { configured: false as const };
+  const summary = { configured: true as const, environment: config.baseUrl.endsWith("/sandbox") ? "sandbox" : "production", countryCode: config.countryCode };
+  const steps: { step: string; ok: boolean; status?: number; detail?: string; info?: string }[] = [];
+  const run = async (step: string, task: () => Promise<string | undefined>) => {
+    try {
+      steps.push({ step, ok: true, info: await task() });
+      return true;
+    } catch (error) {
+      steps.push(error instanceof IngramError ? { step, ok: false, status: error.status, detail: error.detail || error.message } : { step, ok: false, detail: String(error).slice(0, 200) });
+      return false;
+    }
+  };
+  cachedToken = undefined;
+  if (!(await run("token", async () => { await getAccessToken(config); return undefined; }))) return { ...summary, steps };
+  let sku: string | undefined;
+  await run("catalogo", async () => {
+    const result = await searchIngramCatalog(config, "notebook", 1, 5);
+    sku = result.catalog?.find((item) => item.ingramPartNumber)?.ingramPartNumber;
+    return `${result.recordsFound ?? 0} resultados`;
+  });
+  if (sku) await run("preco_estoque", async () => {
+    const [entry] = await getIngramPriceAndAvailability(config, [sku!]);
+    return entry ? `moeda ${entry.pricing?.currencyCode ?? "?"}, status ${entry.productStatusCode ?? "?"}, disponível ${entry.availability?.available ?? "?"}` : "sem retorno";
+  });
+  return { ...summary, steps };
 }
