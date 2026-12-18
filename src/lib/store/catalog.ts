@@ -25,7 +25,8 @@ export type CatalogResult = {
   error?: string;
 };
 
-export const PAGE_SIZE = 24;
+/** A Ingram consulta preço e estoque de até 50 itens por chamada. */
+export const PAGE_SIZE = 48;
 
 export function getStoreMode(): StoreMode {
   if (getIngramConfig()) return "live";
@@ -46,7 +47,7 @@ export async function getCatalog(query: string, page: number): Promise<CatalogRe
     const items = (search.catalog ?? []).filter((item) => item.ingramPartNumber && item.discontinued !== "True");
     const prices = await getIngramPriceAndAvailability(config, items.map((item) => item.ingramPartNumber!));
     const bySku = new Map(prices.map((entry) => [entry.ingramPartNumber, entry]));
-    const products = items.map<StoreProduct>((item) => {
+    const allProducts = items.map<StoreProduct>((item) => {
       const pna = bySku.get(item.ingramPartNumber);
       // A Ingram Brasil devolve "BRR" como código do real.
       const sellable = pna?.pricing?.currencyCode ? ["BRL", "BRR"].includes(pna.pricing.currencyCode) : true;
@@ -60,7 +61,9 @@ export async function getCatalog(query: string, page: number): Promise<CatalogRe
         stock: stockLabel(pna?.availability),
       };
     });
-    const total = Number(search.recordsFound ?? products.length);
+    // Só mostra o que tem estoque na Ingram agora; o restante continua disponível por cotação no contato.
+    const products = allProducts.filter((product) => product.stock.status === "disponivel");
+    const total = Number(search.recordsFound ?? allProducts.length);
     return { ...base, products, total, totalPages: Math.max(1, Math.ceil(total / PAGE_SIZE)) };
   } catch (error) {
     console.error("[loja] Ingram", error instanceof IngramError ? `${error.status} ${error.message} ${error.detail}` : error);

@@ -84,12 +84,12 @@ export default async function StorePage({ searchParams }: Props) {
               {catalog.error && <p className="mt-6 rounded-md bg-red-50 px-4 py-3 text-sm text-red-900" role="alert">{catalog.error}</p>}
 
               {!catalog.error && !catalog.products.length && (
-                <p className="mt-8 text-neutral-700">Nenhum produto encontrado{query ? ` para “${query}”` : ""}. Tente outro termo ou <Link className="font-semibold text-blue-700 underline" href="/contato">peça uma cotação</Link>.</p>
+                <p className="mt-8 text-neutral-700">Nenhum produto com estoque encontrado{query ? ` para “${query}”` : ""}. Tente outro termo ou <Link className="font-semibold text-blue-700 underline" href="/contato">peça uma cotação</Link>.</p>
               )}
 
-              {catalog.total > 0 && (
+              {catalog.products.length > 0 && (
                 <p className="mt-8 text-sm text-neutral-700">
-                  {new Intl.NumberFormat("pt-BR").format(catalog.total)} produtos{query ? ` para “${query}”` : " no catálogo"}
+                  Produtos com estoque disponível{query ? ` para “${query}”` : ""}. Não achou o que precisa? <Link className="font-semibold text-blue-700 underline" href="/contato">Peça uma cotação</Link>.
                 </p>
               )}
 
