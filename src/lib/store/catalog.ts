@@ -1,6 +1,7 @@
 import { demoProducts } from "@/data/store";
 import { getProductContent, getProductImage, type ProductContent } from "@/lib/store/icecat";
 import { getIngramConfig, getIngramPriceAndAvailability, IngramError, searchIngramCatalog } from "@/lib/store/ingram";
+import { prettyBrand, prettyName } from "@/lib/store/text.mjs";
 import { categoryMargins } from "@/data/store-margins";
 import { markupFor, parseMarkup, salePrice, stockLabel } from "@/lib/store/pricing.mjs";
 
@@ -58,9 +59,9 @@ export async function getCatalog(query: string, page: number, shipToState: strin
       const product: StoreProduct = {
         sku: item.ingramPartNumber!,
         vendorPartNumber: item.vendorPartNumber,
-        name: item.description || item.vendorPartNumber || item.ingramPartNumber!,
-        brand: item.vendorName,
-        category: item.subCategory || item.category,
+        name: prettyName(item.description || item.vendorPartNumber || item.ingramPartNumber!),
+        brand: item.vendorName ? prettyBrand(item.vendorName) : undefined,
+        category: prettyName(item.subCategory || item.category),
         price: pna?.pricing && sellable ? salePrice(pna.pricing, markupFor(`${item.category ?? ""} ${item.subCategory ?? ""}`, categoryMargins, markup)) : null,
         stock: stockLabel(pna?.availability),
       };
@@ -70,7 +71,7 @@ export async function getCatalog(query: string, page: number, shipToState: strin
     const inStock = allProducts.filter(({ product }) => product.stock.status === "disponivel");
     const products = await Promise.all(inStock.map(async ({ product, item }) => ({
       ...product,
-      image: await getProductImage({ gtin: item.upcCode, brand: item.vendorName, code: item.vendorPartNumber }),
+      image: await getProductImage({ gtin: item.upcCode, brand: item.vendorName ? prettyBrand(item.vendorName) : undefined, code: item.vendorPartNumber }),
     })));
     const total = Number(search.recordsFound ?? allProducts.length);
     return { ...base, products, total, totalPages: Math.max(1, Math.ceil(total / PAGE_SIZE)) };
@@ -114,29 +115,29 @@ export async function getProduct(sku: string, shipToState: string): Promise<Prod
     if (!item) return null;
     const [[pna], content] = await Promise.all([
       getIngramPriceAndAvailability(config, [item.ingramPartNumber!], shipToState),
-      getProductContent({ gtin: item.upcCode, brand: item.vendorName, code: item.vendorPartNumber }),
+      getProductContent({ gtin: item.upcCode, brand: item.vendorName ? prettyBrand(item.vendorName) : undefined, code: item.vendorPartNumber }),
     ]);
     const sellable = pna?.pricing?.currencyCode ? ["BRL", "BRR"].includes(pna.pricing.currencyCode) : true;
     return {
       sku: item.ingramPartNumber!,
       vendorPartNumber: item.vendorPartNumber,
-      name: item.description || item.vendorPartNumber || item.ingramPartNumber!,
-      brand: item.vendorName,
-      category: item.subCategory || item.category,
+      name: prettyName(item.description || item.vendorPartNumber || item.ingramPartNumber!),
+      brand: item.vendorName ? prettyBrand(item.vendorName) : undefined,
+      category: prettyName(item.subCategory || item.category),
       image: content?.images[0] ?? null,
       price: pna?.pricing && sellable ? salePrice(pna.pricing, markupFor(`${item.category ?? ""} ${item.subCategory ?? ""}`, categoryMargins, parseMarkup(process.env.STORE_MARKUP_PERCENT))) : null,
       stock: stockLabel(pna?.availability),
-      description: item.extraDescription,
+      description: item.extraDescription ? prettyName(item.extraDescription) : undefined,
       upc: item.upcCode,
       productType: item.productType,
       quantity: pna?.availability?.totalAvailability,
       facts: [
-        item.vendorName && { label: "Fabricante", value: item.vendorName },
+        item.vendorName && { label: "Fabricante", value: prettyBrand(item.vendorName) },
         item.vendorPartNumber && { label: "Código do fabricante", value: item.vendorPartNumber },
         { label: "Código Ingram", value: item.ingramPartNumber! },
         item.upcCode && { label: "Código de barras (EAN/UPC)", value: item.upcCode },
-        (item.category || item.subCategory) && { label: "Categoria", value: [item.category, item.subCategory].filter(Boolean).join(" › ") },
-        item.productType && { label: "Tipo", value: item.productType },
+        (item.category || item.subCategory) && { label: "Categoria", value: [item.category, item.subCategory].filter(Boolean).map((part) => prettyName(part)).join(" › ") },
+        item.productType && { label: "Tipo", value: prettyName(item.productType) },
         item.hasWarranty === "True" && { label: "Garantia", value: "Garantia do fabricante" },
         item.directShip === "True" && { label: "Envio", value: "Enviado direto pelo fabricante" },
         pna?.returnableProduct === false && { label: "Devolução", value: "Produto não retornável" },

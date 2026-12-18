@@ -1,22 +1,26 @@
 /**
  * Margem da Creativity por categoria, em % sobre o custo da Ingram.
- * A primeira linha cujo termo aparece na categoria ou subcategoria do produto vence; a ordem importa.
- * Produtos sem regra usam STORE_MARKUP_PERCENT (padrão 20%).
+ * A primeira linha cujo termo aparece na categoria ou subcategoria do produto vence: a ordem importa
+ * (regras mais específicas primeiro). Produtos sem regra usam STORE_MARKUP_PERCENT (padrão 20%).
  * O preço nunca fica abaixo do MAP do fabricante.
  *
- * Valores provisórios: iguais ao padrão até a pesquisa de margens de mercado ser concluída.
+ * Valores aprovados pelo João em 18/12/2026, a partir da pesquisa de margens de mercado:
+ * margem menor no que o cliente compara com facilidade e maior no que quase ninguém pesquisa.
+ * Se o custo da Ingram vier sem impostos, as margens precisam ser revistas.
  */
 export const categoryMargins: { label: string; terms: string[]; percent: number }[] = [
-  { label: "Licenças e software", terms: ["software", "licen", "assinatura", "subscription"], percent: 20 },
-  { label: "Notebooks e tablets", terms: ["notebook", "tablet"], percent: 20 },
-  { label: "Desktops e workstations", terms: ["desktop", "workstation", "all in one", "mini pc"], percent: 20 },
-  { label: "Monitores e TVs", terms: ["monitor", "tv"], percent: 20 },
-  { label: "Servidores e storage", terms: ["servidor", "server", "storage"], percent: 20 },
-  { label: "Redes", terms: ["rede", "network", "switch", "roteador", "wireless"], percent: 20 },
-  { label: "Segurança", terms: ["seguran", "firewall", "vigil", "câmera", "camera"], percent: 20 },
-  { label: "Energia", terms: ["nobreak", "energia", "estabilizador", "ups"], percent: 20 },
-  { label: "Impressão e suprimentos", terms: ["impress", "toner", "cartucho", "suprimento"], percent: 20 },
-  { label: "Armazenamento e memória", terms: ["ssd", "hd ", "disco", "memória", "memoria", "pendrive", "cartão de memória"], percent: 20 },
-  { label: "Periféricos e acessórios", terms: ["periférico", "periferico", "acessório", "acessorio", "teclado", "mouse", "headset", "cabo", "adaptador"], percent: 20 },
-  { label: "Celulares", terms: ["celular", "smartphone"], percent: 20 },
+  { label: "Assinaturas recorrentes", terms: ["assinatura", "subscription", "cloud", "nuvem", "saas"], percent: 18 },
+  { label: "Licenças e software", terms: ["software", "licen"], percent: 12 },
+  { label: "Suprimentos", terms: ["suprimento", "toner", "cartucho", "tinta", "fita", "cilindro", "papel"], percent: 25 },
+  { label: "Impressoras", terms: ["impress", "multifuncional", "scanner", "plotter"], percent: 12 },
+  { label: "Cabos e acessórios", terms: ["cabo", "adaptador", "acessório", "acessorio", "suporte", "mochila", "case", "capa", "carregador", "hub", "dock"], percent: 40 },
+  { label: "Periféricos", terms: ["periférico", "periferico", "teclado", "mouse", "headset", "fone", "webcam", "caixa de som", "microfone"], percent: 30 },
+  { label: "Notebooks e tablets", terms: ["notebook", "tablet", "chromebook"], percent: 12 },
+  { label: "Desktops e workstations", terms: ["desktop", "workstation", "all in one", "mini pc"], percent: 12 },
+  { label: "Monitores", terms: ["monitor", "tv"], percent: 15 },
+  { label: "Storage e NAS", terms: ["storage", "nas", "armazenamento externo", "hd externo", "backup"], percent: 18 },
+  { label: "Servidores", terms: ["servidor", "server"], percent: 15 },
+  { label: "Componentes", terms: ["componente", "memória", "memoria", "processador", "placa", "ssd", "disco", "hd ", "fonte", "gabinete"], percent: 15 },
+  { label: "Nobreaks e energia", terms: ["nobreak", "energia", "estabilizador", "ups", "bateria"], percent: 20 },
+  { label: "Redes", terms: ["rede", "network", "switch", "roteador", "wireless", "access point", "firewall"], percent: 22 },
 ];

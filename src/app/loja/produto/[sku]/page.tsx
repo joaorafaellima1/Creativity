@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { cookies } from "next/headers";
 import { ArrowLeft, ArrowRight, Package } from "lucide-react";
 import { AddToQuoteButton } from "@/components/store/AddToQuoteButton";
+import { CartBar } from "@/components/store/CartBar";
 import { CartLink } from "@/components/store/CartLink";
 import { StateSelect } from "@/components/store/StateSelect";
 import { Breadcrumbs } from "@/components/ui/Breadcrumbs";
@@ -134,8 +135,9 @@ export default async function ProductPage({ params }: Props) {
           </div>
         ) : null}
 
-        <Link className="site-text-link mt-12" href="/loja">Ver mais produtos <ArrowRight aria-hidden size={16} /></Link>
+        <Link className="site-text-link mt-12 mb-16" href="/loja">Ver mais produtos <ArrowRight aria-hidden size={16} /></Link>
       </div>
+      <CartBar />
     </section>
   );
 }

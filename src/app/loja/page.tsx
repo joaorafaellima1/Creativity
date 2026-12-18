@@ -1,14 +1,15 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { cookies } from "next/headers";
-import { ArrowLeft, ArrowRight, HardDrive, Info, KeyRound, Laptop, Monitor, Network, Package, Printer, Search, ShieldCheck, Smartphone, Zap } from "lucide-react";
+import { ArrowLeft, ArrowRight, BadgeCheck, Building2, Headset, Info, Search, Truck } from "lucide-react";
 import { CommercialCta } from "@/components/marketing/CommercialCta";
-import { AddToQuoteButton } from "@/components/store/AddToQuoteButton";
+import { CartBar } from "@/components/store/CartBar";
 import { CartLink } from "@/components/store/CartLink";
+import { iconForCategory } from "@/components/store/CategoryIcon";
+import { ProductCard } from "@/components/store/ProductCard";
 import { StateSelect } from "@/components/store/StateSelect";
-import { PageIntro } from "@/components/ui/PageIntro";
+import { Breadcrumbs } from "@/components/ui/Breadcrumbs";
 import { defaultStoreQuery, storeShortcuts } from "@/data/store";
-import { priceBRL } from "@/lib/format";
 import { createMetadata } from "@/lib/seo";
 import { getCatalog } from "@/lib/store/catalog";
 import { normalizeState, stateCookie } from "@/lib/store/cnpj.mjs";
@@ -25,6 +26,13 @@ type Props = { searchParams: Promise<{ q?: string | string[]; pagina?: string | 
 
 const first = (value?: string | string[]) => (Array.isArray(value) ? value[0] : value) ?? "";
 
+const promises = [
+  { icon: Building2, title: "Venda para empresas", text: "Faturamento para CNPJ com nota da Creativity" },
+  { icon: BadgeCheck, title: "Estoque em tempo real", text: "Preço e disponibilidade direto do distribuidor" },
+  { icon: Truck, title: "Entrega em todo o Brasil", text: "Frete e prazo confirmados no orçamento" },
+  { icon: Headset, title: "Suporte especializado", text: "Instalação e configuração com a nossa equipe" },
+];
+
 export default async function StorePage({ searchParams }: Props) {
   const params = await searchParams;
   const typed = first(params.q).trim().slice(0, 80);
@@ -36,49 +44,79 @@ export default async function StorePage({ searchParams }: Props) {
 
   return (
     <>
-      <PageIntro
-        items={[{ label: "Loja" }]}
-        title="Tecnologia para a sua empresa"
-        description="Equipamentos, redes, segurança e licenças de grandes fabricantes, com preço e disponibilidade atualizados. Monte o orçamento e a Creativity confirma condições, frete e faturamento."
-      >
-        <CartLink />
-      </PageIntro>
+      <section className="relative overflow-hidden bg-navy text-white">
+        <div aria-hidden className="pointer-events-none absolute -right-32 -top-32 size-96 rounded-full bg-[var(--brand-aqua)] opacity-20 blur-3xl" />
+        <div className="site-container relative py-10 md:py-14">
+          <div className="text-white/70 [&_a]:text-white/80 [&_li]:text-white/70"><Breadcrumbs items={[{ label: "Loja" }]} /></div>
+          <div className="flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
+            <div className="max-w-2xl">
+              <p className="site-kicker text-[var(--brand-aqua)]">Loja Creativity</p>
+              <h1 className="mt-3 text-3xl font-semibold leading-tight sm:text-4xl">Tecnologia para a sua empresa, com preço e estoque em tempo real</h1>
+              <p className="mt-4 leading-7 text-white/80">Escolha os produtos, monte o orçamento e a Creativity confirma frete, prazo e faturamento.</p>
+            </div>
+            <div className="flex flex-wrap items-center gap-3 [&_label]:text-white [&_select]:text-ink">
+              <StateSelect value={shipToState} />
+              <CartLink />
+            </div>
+          </div>
+          {catalog.mode !== "off" && (
+            <form action="/loja" className="mt-8 flex overflow-hidden rounded-xl bg-white p-1.5 shadow-xl shadow-black/10" role="search">
+              <label className="sr-only" htmlFor="store-search">Buscar produtos</label>
+              <Search aria-hidden className="ml-3 shrink-0 self-center text-neutral-500" size={20} />
+              <input
+                className="min-h-12 w-full min-w-0 bg-transparent px-3 text-base text-ink outline-none placeholder:text-neutral-500"
+                defaultValue={typed}
+                id="store-search"
+                maxLength={80}
+                name="q"
+                placeholder="Busque por produto, marca ou código"
+                type="search"
+              />
+              <button className="site-button shrink-0 cursor-pointer" type="submit">Buscar</button>
+            </form>
+          )}
+        </div>
+      </section>
 
-      <section className="site-band">
+      <section className="border-b border-line bg-white">
+        <ul className="site-container grid grid-cols-2 gap-x-6 gap-y-4 py-5 lg:grid-cols-4">
+          {promises.map(({ icon: Icon, title, text }) => (
+            <li className="flex items-start gap-3" key={title}>
+              <Icon aria-hidden className="mt-0.5 shrink-0 text-blue-700" size={22} />
+              <span className="text-sm leading-5"><strong className="block text-ink">{title}</strong><span className="text-neutral-700">{text}</span></span>
+            </li>
+          ))}
+        </ul>
+      </section>
+
+      <section className="bg-[#f7fafc] py-8 md:py-10">
         <div className="site-container">
           {catalog.mode === "off" ? (
-            <div className="rounded-lg border border-line bg-mist p-6 sm:p-8">
+            <div className="rounded-xl border border-line bg-white p-6 sm:p-8">
               <h2 className="text-2xl font-semibold text-ink">Catálogo em implantação</h2>
               <p className="mt-3 max-w-2xl leading-7 text-neutral-700">Estamos conectando o catálogo online. Enquanto isso, a Creativity faz a cotação de qualquer produto para você.</p>
               <Link className="site-button mt-6" href="/contato">Pedir uma cotação <ArrowRight aria-hidden size={17} /></Link>
             </div>
           ) : (
             <>
-              <div className="mb-4 flex justify-end"><StateSelect value={shipToState} /></div>
-              <form action="/loja" className="flex flex-col gap-3 sm:flex-row" role="search">
-                <label className="sr-only" htmlFor="store-search">Buscar produtos</label>
-                <input
-                  className="min-h-12 w-full rounded-md border border-neutral-400 bg-white px-3 py-3 text-base text-ink focus:border-blue-700"
-                  defaultValue={typed}
-                  id="store-search"
-                  maxLength={80}
-                  name="q"
-                  placeholder="Busque por produto, marca ou código"
-                  type="search"
-                />
-                <button className="site-button cursor-pointer" type="submit">Buscar <Search aria-hidden size={17} /></button>
-              </form>
-              <nav aria-label="Categorias" className="mt-4 flex flex-wrap gap-2">
-                {storeShortcuts.map((shortcut) => (
-                  <Link
-                    aria-current={query === shortcut.query ? "page" : undefined}
-                    className="rounded-full border border-line px-3 py-1.5 text-sm font-semibold text-ink transition hover:border-blue-700 aria-[current=page]:border-blue-700 aria-[current=page]:bg-blue-50"
-                    href={shortcut.query ? `/loja?q=${encodeURIComponent(shortcut.query)}` : "/loja"}
-                    key={shortcut.query}
-                  >
-                    {shortcut.label}
-                  </Link>
-                ))}
+              <nav aria-label="Categorias" className="-mx-4 overflow-x-auto px-4 pb-2 sm:mx-0 sm:px-0">
+                <ul className="flex w-max gap-2 sm:w-auto sm:flex-wrap">
+                  {storeShortcuts.map((shortcut) => {
+                    const Icon = iconForCategory(shortcut.label);
+                    const active = query === shortcut.query;
+                    return (
+                      <li key={shortcut.label}>
+                        <Link
+                          aria-current={active ? "page" : undefined}
+                          className={`flex items-center gap-2 whitespace-nowrap rounded-full border px-4 py-2 text-sm font-semibold transition ${active ? "border-blue-700 bg-blue-700 text-white" : "border-line bg-white text-ink hover:border-blue-700 hover:text-blue-700"}`}
+                          href={shortcut.query ? `/loja?q=${encodeURIComponent(shortcut.query)}` : "/loja"}
+                        >
+                          <Icon aria-hidden size={16} /> {shortcut.label}
+                        </Link>
+                      </li>
+                    );
+                  })}
+                </ul>
               </nav>
 
               {catalog.mode === "demo" && (
@@ -88,70 +126,37 @@ export default async function StorePage({ searchParams }: Props) {
               )}
               {catalog.error && <p className="mt-6 rounded-md bg-red-50 px-4 py-3 text-sm text-red-900" role="alert">{catalog.error}</p>}
 
+              <div className="mt-6 flex flex-wrap items-baseline justify-between gap-2">
+                <h2 className="text-xl font-semibold text-ink">{query ? `Resultados para “${query}”` : "Produtos em estoque"}</h2>
+                <p className="text-sm text-neutral-700">Não achou o que precisa? <Link className="font-semibold text-blue-700 underline" href="/contato">Peça uma cotação</Link></p>
+              </div>
+
               {!catalog.error && !catalog.products.length && (
-                <p className="mt-8 text-neutral-700">Nenhum produto com estoque encontrado{query ? ` para “${query}”` : ""}. Tente outro termo ou <Link className="font-semibold text-blue-700 underline" href="/contato">peça uma cotação</Link>.</p>
+                <div className="mt-6 rounded-xl border border-dashed border-line bg-white p-8 text-center">
+                  <p className="font-semibold text-ink">Nenhum produto com estoque{query ? ` para “${query}”` : ""} nesta página.</p>
+                  <p className="mt-2 text-sm text-neutral-700">Tente outro termo, veja a próxima página ou peça uma cotação para a nossa equipe.</p>
+                </div>
               )}
 
-              {catalog.products.length > 0 && (
-                <p className="mt-8 text-sm text-neutral-700">
-                  Produtos com estoque disponível{query ? ` para “${query}”` : ""}. Não achou o que precisa? <Link className="font-semibold text-blue-700 underline" href="/contato">Peça uma cotação</Link>.
-                </p>
-              )}
-
-              <ul className="mt-4 grid gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-                {catalog.products.map((product) => (
-                  <li className="flex flex-col rounded-lg border border-line bg-white p-5" key={product.sku}>
-                    <Link aria-hidden className="mb-4 grid aspect-[4/3] place-items-center overflow-hidden rounded-md bg-mist" href={`/loja/produto/${encodeURIComponent(product.sku)}`} tabIndex={-1}>
-                      {product.image ? (
-                        // eslint-disable-next-line @next/next/no-img-element -- imagem externa do Icecat
-                        <img alt="" className="size-full object-contain p-2" decoding="async" loading="lazy" src={product.image} />
-                      ) : (
-                        <CategoryIcon category={`${product.category ?? ""} ${product.name}`} />
-                      )}
-                    </Link>
-                    <p className="text-xs font-semibold uppercase text-blue-700">{product.brand || "Fabricante"}{product.category ? ` · ${product.category}` : ""}</p>
-                    <h2 className="mt-2 line-clamp-3 font-semibold leading-6 text-ink"><Link className="hover:text-blue-700 hover:underline" href={`/loja/produto/${encodeURIComponent(product.sku)}`}>{product.name}</Link></h2>
-                    <p className="mt-2 text-xs text-neutral-600">Cód. {product.vendorPartNumber || product.sku}</p>
-                    <div className="mt-auto pt-4">
-                      <p className="text-xl font-semibold text-ink">{product.price !== null ? priceBRL(product.price) : "Sob consulta"}</p>
-                      <p className={`mt-1 text-sm ${product.stock.status === "disponivel" ? "text-emerald-700" : "text-neutral-700"}`}>{product.stock.label}</p>
-                      <AddToQuoteButton product={{ sku: product.sku, name: product.name, brand: product.brand, price: product.price, state: shipToState }} />
-                    </div>
-                  </li>
-                ))}
+              <ul className="mt-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+                {catalog.products.map((product) => <ProductCard key={product.sku} product={product} state={shipToState} />)}
               </ul>
 
               {catalog.totalPages > 1 && (
-                <nav aria-label="Paginação" className="mt-10 flex items-center justify-between gap-4">
+                <nav aria-label="Paginação" className="mt-10 flex items-center justify-between gap-4 rounded-xl border border-line bg-white px-4 py-3">
                   {page > 1 ? <Link className="site-text-link" href={pageHref(page - 1)}><ArrowLeft aria-hidden size={16} /> Anterior</Link> : <span />}
                   <span className="text-sm text-neutral-700">Página {page} de {catalog.totalPages}</span>
                   {page < catalog.totalPages ? <Link className="site-text-link" href={pageHref(page + 1)}>Próxima <ArrowRight aria-hidden size={16} /></Link> : <span />}
                 </nav>
               )}
 
-              <p className="mt-10 text-sm leading-6 text-neutral-700">Venda exclusiva para empresas com CNPJ. Preços em reais para entrega em {shipToState}, sujeitos a confirmação de estoque, frete e impostos no fechamento do pedido.</p>
+              <p className="mt-8 pb-16 text-xs leading-5 text-neutral-600">Venda exclusiva para empresas com CNPJ. Preços em reais para entrega em {shipToState}, sujeitos a confirmação de estoque, frete e impostos no fechamento do pedido. Imagens ilustrativas.</p>
             </>
           )}
         </div>
       </section>
       <CommercialCta title="Precisa de um projeto completo?" description="Além do equipamento, a Creativity cuida da instalação, da configuração e do suporte." />
+      <CartBar />
     </>
   );
-}
-
-const categoryIcons: [RegExp, typeof Laptop][] = [
-  [/notebook|laptop|note /i, Laptop],
-  [/tablet|smartphone|celular/i, Smartphone],
-  [/monitor|display|tv/i, Monitor],
-  [/impressora|printer|toner|cartucho/i, Printer],
-  [/switch|roteador|router|rede|wireless|access point/i, Network],
-  [/firewall|seguran|antiv/i, ShieldCheck],
-  [/nobreak|ups|energia|estabilizador/i, Zap],
-  [/ssd|hd |disco|storage|armazen|mem[oó]ria/i, HardDrive],
-  [/licen|software|microsoft|assinatura/i, KeyRound],
-];
-
-function CategoryIcon({ category }: { category: string }) {
-  const Icon = categoryIcons.find(([pattern]) => pattern.test(category))?.[1] ?? Package;
-  return <Icon aria-hidden className="text-blue-700/60" size={56} strokeWidth={1.4} />;
 }
