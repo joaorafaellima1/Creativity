@@ -1,0 +1,124 @@
+/**
+ * Ingram Micro Cloud Marketplace API (assinaturas de nuvem: Microsoft 365 CSP, Azure etc.).
+ * Uso exclusivo no servidor. Credenciais no painel da Hostinger:
+ *   INGRAM_CLOUD_API_URL, INGRAM_CLOUD_USERNAME, INGRAM_CLOUD_PASSWORD,
+ *   INGRAM_CLOUD_SUBSCRIPTION_KEY, INGRAM_CLOUD_MARKETPLACE (padrão "br").
+ * Documentação: https://developer.ingrammicro.com/sites/default/files/2025-11/Cloud%20Marketplace%20API.pdf
+ */
+
+type CloudConfig = { baseUrl: string; username: string; password: string; subscriptionKey: string; marketplace: string; clientId?: string };
+
+export type CloudApiProduct = {
+  mpn?: string;
+  serviceName?: string;
+  name?: string;
+  minimumQuantity?: number;
+  maximumQuantity?: number;
+  prices?: { currency?: string; amount?: number | string; type?: string }[];
+  billingPeriod?: { type?: string; duration?: number };
+};
+
+export function getCloudConfig(): CloudConfig | null {
+  const baseUrl = process.env.INGRAM_CLOUD_API_URL?.trim();
+  const username = process.env.INGRAM_CLOUD_USERNAME?.trim();
+  const password = process.env.INGRAM_CLOUD_PASSWORD?.trim();
+  const subscriptionKey = process.env.INGRAM_CLOUD_SUBSCRIPTION_KEY?.trim();
+  if (!baseUrl?.startsWith("https://") || !username || !password || !subscriptionKey) return null;
+  return {
+    baseUrl: baseUrl.endsWith("/") ? baseUrl : `${baseUrl}/`,
+    username,
+    password,
+    subscriptionKey,
+    marketplace: process.env.INGRAM_CLOUD_MARKETPLACE?.trim().toLowerCase() || "br",
+    clientId: process.env.INGRAM_CLOUD_CLIENT_ID?.trim() || undefined,
+  };
+}
+
+export class CloudError extends Error {
+  constructor(message: string, readonly status: number, readonly detail = "") {
+    super(message);
+    this.name = "CloudError";
+  }
+}
+
+async function detail(response: Response) {
+  try {
+    return (await response.text()).replace(/\s+/g, " ").slice(0, 400);
+  } catch {
+    return "";
+  }
+}
+
+let cachedToken: { value: string; expiresAt: number } | undefined;
+
+async function getToken(config: CloudConfig) {
+  if (cachedToken && cachedToken.expiresAt > Date.now() + 60_000) return cachedToken.value;
+  const response = await fetch(new URL("token", config.baseUrl), {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      Accept: "application/json",
+      Authorization: `Basic ${Buffer.from(`${config.username}:${config.password}`).toString("base64")}`,
+      "X-Subscription-Key": config.subscriptionKey,
+      ...(config.clientId ? { "X-Client-Id": config.clientId } : {}),
+    },
+    body: JSON.stringify({ marketplace: config.marketplace }),
+    cache: "no-store",
+    signal: AbortSignal.timeout(10_000),
+  });
+  if (!response.ok) throw new CloudError(`Falha na autenticação da nuvem (${response.status})`, response.status, await detail(response));
+  const body = (await response.json()) as { token?: string; expiresInSeconds?: number };
+  if (!body.token) throw new CloudError("A Ingram Cloud não devolveu o token", 502);
+  cachedToken = { value: body.token, expiresAt: Date.now() + (body.expiresInSeconds ?? 1500) * 1000 };
+  return cachedToken.value;
+}
+
+async function cloudFetch<T>(config: CloudConfig, path: string): Promise<T> {
+  const token = await getToken(config);
+  const response = await fetch(new URL(path, config.baseUrl), {
+    headers: {
+      Accept: "application/json",
+      Authorization: `Bearer ${token}`,
+      "X-Subscription-Key": config.subscriptionKey,
+      ...(config.clientId ? { "X-Client-Id": config.clientId } : {}),
+    },
+    next: { revalidate: 3600 },
+    signal: AbortSignal.timeout(15_000),
+  });
+  if (response.status === 401) cachedToken = undefined;
+  if (!response.ok) throw new CloudError(`A Ingram Cloud respondeu ${response.status} em ${path.split("?")[0]}`, response.status, await detail(response));
+  return (await response.json()) as T;
+}
+
+const PAGE = 100;
+const MAX_PRODUCTS = 3000;
+
+/** Catálogo de nuvem delegado à Creativity. A API não tem busca: lê tudo (com cache de 1 hora) e filtra aqui. */
+export async function listCloudProducts(config: CloudConfig) {
+  const products: CloudApiProduct[] = [];
+  for (let offset = 0; offset < MAX_PRODUCTS; offset += PAGE) {
+    const page = await cloudFetch<{ data?: CloudApiProduct[]; pagination?: { total?: number } }>(config, `products?offset=${offset}&limit=${PAGE}`);
+    products.push(...(page.data ?? []));
+    const total = page.pagination?.total ?? 0;
+    if (!page.data?.length || offset + PAGE >= total) break;
+  }
+  return products;
+}
+
+export async function diagnoseCloud() {
+  const config = getCloudConfig();
+  if (!config) return { configured: false as const };
+  const summary = { configured: true as const, marketplace: config.marketplace };
+  try {
+    cachedToken = undefined;
+    await getToken(config);
+  } catch (error) {
+    return { ...summary, token: false, detail: error instanceof CloudError ? `${error.status} ${error.detail || error.message}` : String(error).slice(0, 200) };
+  }
+  try {
+    const page = await cloudFetch<{ data?: CloudApiProduct[]; pagination?: { total?: number } }>(config, "products?offset=0&limit=3");
+    return { ...summary, token: true, products: page.pagination?.total ?? page.data?.length ?? 0, example: page.data?.[0] ? { name: page.data[0].name, serviceName: page.data[0].serviceName, prices: page.data[0].prices, billingPeriod: page.data[0].billingPeriod } : null };
+  } catch (error) {
+    return { ...summary, token: true, products: false, detail: error instanceof CloudError ? `${error.status} ${error.detail || error.message}` : String(error).slice(0, 200) };
+  }
+}
