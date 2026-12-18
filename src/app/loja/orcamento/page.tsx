@@ -18,7 +18,7 @@ export default function QuotePage() {
       <div className="site-container">
         <Breadcrumbs items={[{ label: "Loja", href: "/loja" }, { label: "Meu orçamento" }]} />
         <h1 className="site-title">Meu orçamento</h1>
-        <p className="mt-4 max-w-2xl leading-7 text-neutral-700">Revise os itens e envie seus dados. A Creativity confirma preço, estoque, frete e prazo de entrega antes de faturar.</p>
+        <p className="mt-4 max-w-2xl leading-7 text-neutral-700">Revise os itens e envie seus dados. A Creativity confirma preço, estoque, frete e prazo. Depois da aprovação, o distribuidor emite a nota fiscal e entrega direto para a sua empresa.</p>
         <div className="mt-8">
           <QuoteRequest />
         </div>

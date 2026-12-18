@@ -27,7 +27,7 @@ type Props = { searchParams: Promise<{ q?: string | string[]; pagina?: string | 
 const first = (value?: string | string[]) => (Array.isArray(value) ? value[0] : value) ?? "";
 
 const promises = [
-  { icon: Building2, title: "Venda para empresas", text: "Faturamento para CNPJ com nota da Creativity" },
+  { icon: Building2, title: "Direto do distribuidor", text: "Nota fiscal emitida pelo distribuidor para o CNPJ da sua empresa" },
   { icon: BadgeCheck, title: "Estoque em tempo real", text: "Preço e disponibilidade direto do distribuidor" },
   { icon: Truck, title: "Entrega em todo o Brasil", text: "Frete e prazo confirmados no orçamento" },
   { icon: Headset, title: "Suporte especializado", text: "Instalação e configuração com a nossa equipe" },
@@ -52,7 +52,7 @@ export default async function StorePage({ searchParams }: Props) {
             <div className="max-w-2xl">
               <p className="site-kicker text-[var(--brand-aqua)]">Loja Creativity</p>
               <h1 className="mt-3 text-3xl font-semibold leading-tight sm:text-4xl">Tecnologia para a sua empresa, com preço e estoque em tempo real</h1>
-              <p className="mt-4 leading-7 text-white/80">Escolha os produtos, monte o orçamento e a Creativity confirma frete, prazo e faturamento.</p>
+              <p className="mt-4 leading-7 text-white/80">Escolha os produtos e monte o orçamento. A Creativity confirma as condições, e o distribuidor fatura e entrega direto para a sua empresa.</p>
             </div>
             <div className="flex flex-wrap items-center gap-3 [&_label]:text-white [&_select]:text-ink">
               <StateSelect value={shipToState} />
@@ -150,7 +150,7 @@ export default async function StorePage({ searchParams }: Props) {
                 </nav>
               )}
 
-              <p className="mt-8 pb-16 text-xs leading-5 text-neutral-600">Venda exclusiva para empresas com CNPJ. Preços em reais para entrega em {shipToState}, sujeitos a confirmação de estoque, frete e impostos no fechamento do pedido. Imagens ilustrativas.</p>
+              <p className="mt-8 pb-16 text-xs leading-5 text-neutral-600">Venda exclusiva para empresas com CNPJ, faturada e entregue direto pelo distribuidor. Preços em reais para entrega em {shipToState}, sujeitos a confirmação de estoque, frete e impostos no fechamento do pedido. Imagens ilustrativas.</p>
             </>
           )}
         </div>
