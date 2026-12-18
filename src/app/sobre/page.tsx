@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import Image from "next/image";
-import { ArrowRight, Building2, Layers, ListChecks, Users } from "lucide-react";
+import { ArrowRight, Building2, Layers, ListChecks, Users, UsersRound } from "lucide-react";
 import { CommercialCta } from "@/components/marketing/CommercialCta";
 import { PageIntro } from "@/components/ui/PageIntro";
 import { company } from "@/config/company";
@@ -48,7 +48,9 @@ export default function AboutPage() {
             <ul className="mt-10 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
               {team.map((member) => (
                 <li className="rounded-lg border border-line bg-white p-6" key={member.name}>
-                  {member.photo ? (
+                  {member.group ? (
+                    <span aria-hidden className="grid size-20 place-items-center rounded-full bg-blue-50 text-blue-700"><UsersRound size={32} /></span>
+                  ) : member.photo ? (
                     <Image alt={`Foto de ${member.name}`} className="size-20 rounded-full object-cover" height={80} src={member.photo} width={80} />
                   ) : (
                     <span aria-hidden className="grid size-20 place-items-center rounded-full bg-blue-50 text-2xl font-semibold text-blue-700">{member.name.split(" ").map((part) => part[0]).slice(0, 2).join("")}</span>
