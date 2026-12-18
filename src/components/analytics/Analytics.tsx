@@ -2,7 +2,7 @@
 
 import Script from "next/script";
 import { useEffect, useSyncExternalStore } from "react";
-import { gaId, getAnalyticsPreference, gtmId, subscribeToPreference, trackEvent } from "@/lib/analytics";
+import { contactChannel, gaId, getAnalyticsPreference, gtmId, subscribeToPreference, trackEvent } from "@/lib/analytics";
 
 export function Analytics() {
   const consented = useSyncExternalStore(subscribeToPreference, () => getAnalyticsPreference() === "accepted", () => false);
@@ -12,9 +12,17 @@ export function Analytics() {
 
     function handleClick(event: MouseEvent) {
       if (!(event.target instanceof Element)) return;
-      const target = event.target.closest<HTMLElement>("[data-analytics-event]");
-      if (target?.dataset.analyticsEvent) {
-        trackEvent(target.dataset.analyticsEvent, { path: window.location.pathname });
+      const target = event.target.closest<HTMLElement>("a, [data-analytics-event]");
+      if (!target) return;
+      const path = window.location.pathname;
+      const location = target.dataset.analyticsEvent || "link";
+      const channel = contactChannel(target.getAttribute("href"));
+      if (channel === "whatsapp") {
+        trackEvent("whatsapp_click", { location, path });
+      } else if (channel === "email") {
+        trackEvent("email_click", { location, path });
+      } else if (target.dataset.analyticsEvent) {
+        trackEvent(target.dataset.analyticsEvent, { path });
       }
     }
 

@@ -7,6 +7,10 @@ export const company = {
   cnpj: "23.078.241/0001-59",
   brandName: "Creativity",
   domain: "creativity.eti.br",
+  /** ID da propriedade GA4. A variável NEXT_PUBLIC_GA_ID, se definida, tem prioridade. */
+  googleAnalyticsId: "G-50E57P0W6W",
+  /** Token da metatag de verificação do Google Search Console. */
+  googleSiteVerification: "ppqnGFVlV_FboTDGQsX8IuD-9Pxge791ela_IGkfvbQ",
   siteUrl: process.env.NEXT_PUBLIC_SITE_URL || "https://creativity.eti.br",
   phoneDisplay: "(43) 99686-9225",
   whatsappNumber: "5543996869225",

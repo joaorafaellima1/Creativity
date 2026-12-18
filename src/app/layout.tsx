@@ -25,6 +25,7 @@ export const metadata: Metadata = {
   icons: { icon: "/favicon.ico", apple: "/favicon.ico" },
   manifest: "/manifest.webmanifest",
   formatDetection: { telephone: false },
+  verification: { google: company.googleSiteVerification },
 };
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {

@@ -37,7 +37,7 @@ export function Footer() {
             <p className="text-sm font-semibold">Canais de atendimento</p>
             <ul className="mt-4 grid gap-4 text-sm text-white/75">
               <li><a className="inline-flex items-center gap-2 hover:underline" href={whatsappUrl} target="_blank" rel="noopener noreferrer" data-analytics-event="footer_whatsapp"><MessageCircle aria-hidden size={16} className="shrink-0" />{company.phoneDisplay}</a></li>
-              <li><a className="inline-flex items-center gap-2 break-all hover:underline" href={`mailto:${company.email}`}><Mail aria-hidden size={16} className="shrink-0" />{company.email}</a></li>
+              <li><a className="inline-flex items-center gap-2 break-all hover:underline" href={`mailto:${company.email}`} data-analytics-event="footer_email"><Mail aria-hidden size={16} className="shrink-0" />{company.email}</a></li>
               <li className="flex items-center gap-2"><MapPin aria-hidden size={16} className="shrink-0" />{company.city}, {company.state}</li>
             </ul>
           </div>

@@ -46,14 +46,14 @@ export function ContactForm() {
       const subject = `Contato pelo site: ${String(data.get("company") ?? "").trim() || "nova solicitação"}`;
       window.location.href = `mailto:${company.email}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(lines.join("\n"))}`;
       setFeedback({ kind: "success", text: `Seu programa de e-mail foi aberto com a mensagem preenchida. Se ele não abrir, escreva para ${company.email}.` });
-      trackEvent("contact_email_prepared");
+      trackEvent("contact_form_email", { method: "email" });
       return;
     }
 
     if (!endpoint) {
       window.open(whatsapp, "_blank", "noopener,noreferrer");
       setFeedback({ kind: "whatsapp", text: "Mensagem preparada. Revise e envie pelo WhatsApp.", whatsapp });
-      trackEvent("contact_whatsapp_prepared");
+      trackEvent("contact_form_whatsapp", { method: "whatsapp" });
       return;
     }
 

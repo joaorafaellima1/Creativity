@@ -52,6 +52,13 @@ O endpoint nunca deve ser configurado com credenciais ou segredos no navegador.
 
 Configure `NEXT_PUBLIC_GTM_ID` ou `NEXT_PUBLIC_GA_ID`. Os scripts só carregam após autorização nas preferências de cookies. O rodapé permite rever essa escolha. Os eventos de CTA, contato, diagnóstico e calculadora não incluem os campos do formulário nem os resultados das ferramentas.
 
+O ID do GA4 fica em `src/config/company.ts` (`googleAnalyticsId`); `NEXT_PUBLIC_GA_ID` tem prioridade quando definida. Eventos principais:
+
+- `whatsapp_click`: qualquer link para o WhatsApp, com `location` indicando o botão.
+- `email_click`: links `mailto:` do rodapé e da página de contato.
+- `contact_form_email` e `contact_form_whatsapp`: envio do formulário de contato por cada canal.
+- `diagnostic_start` e `diagnostic_complete`: início e conclusão do diagnóstico de maturidade.
+
 ## Conteúdo demonstrativo
 
 Dashboards, cenários e artigos em revisão são rotulados no site. Não publique nomes, números, depoimentos, selos, certificações ou parcerias sem autorização e comprovação.

@@ -51,3 +51,14 @@ test("logo não usa o subtítulo Data Analytics", () => {
   assert.doesNotMatch(logo, /Data Analytics/);
   assert.match(logo, /sem-tagline/);
 });
+
+test("GA4 mede WhatsApp, e-mail e diagnóstico", () => {
+  const analytics = read("src/components/analytics/Analytics.tsx");
+  assert.match(analytics, /"whatsapp_click"/);
+  assert.match(analytics, /"email_click"/);
+  assert.match(read("src/components/forms/ContactForm.tsx"), /"contact_form_email"/);
+  const diagnostic = read("src/components/forms/MaturityDiagnostic.tsx");
+  assert.match(diagnostic, /"diagnostic_start"/);
+  assert.match(diagnostic, /"diagnostic_complete"/);
+  assert.match(read("src/config/company.ts"), /googleAnalyticsId: "(?:G-[A-Z0-9]+)?"/);
+});

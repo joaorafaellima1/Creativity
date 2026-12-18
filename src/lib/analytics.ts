@@ -10,8 +10,10 @@ const preferenceEvent = "creativity-consent-change";
 type Preference = "accepted" | "rejected";
 let sessionPreference: Preference | null = null;
 
-const configuredGa = process.env.NEXT_PUBLIC_GA_ID;
-const configuredGtm = process.env.NEXT_PUBLIC_GTM_ID;
+import { company } from "@/config/company";
+
+const configuredGa = process.env.NEXT_PUBLIC_GA_ID?.trim() || company.googleAnalyticsId;
+const configuredGtm = process.env.NEXT_PUBLIC_GTM_ID?.trim();
 export const gaId = configuredGa && /^G-[A-Z0-9]+$/.test(configuredGa) ? configuredGa : undefined;
 export const gtmId = configuredGtm && /^GTM-[A-Z0-9]+$/.test(configuredGtm) ? configuredGtm : undefined;
 export const analyticsConfigured = Boolean(gaId || gtmId);
@@ -66,3 +68,11 @@ export function trackEvent(event: string, parameters: Record<string, unknown> = 
   }
 }
 
+
+/** Identifica o canal de um link clicado: WhatsApp, e-mail ou nenhum. */
+export function contactChannel(href: string | null): "whatsapp" | "email" | undefined {
+  if (!href) return undefined;
+  if (/^https:\/\/(?:wa\.me|api\.whatsapp\.com)\//.test(href)) return "whatsapp";
+  if (href.startsWith("mailto:")) return "email";
+  return undefined;
+}
