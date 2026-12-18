@@ -109,15 +109,25 @@ export async function diagnoseCloud() {
   const config = getCloudConfig();
   if (!config) return { configured: false as const };
   const summary = { configured: true as const, marketplace: config.marketplace };
-  try {
-    cachedToken = undefined;
-    await getToken(config);
-  } catch (error) {
-    return { ...summary, token: false, detail: error instanceof CloudError ? `${error.status} ${error.detail || error.message}` : String(error).slice(0, 200) };
+  cachedToken = undefined;
+  const attempts: { marketplace: string; result: string }[] = [];
+  let working: string | undefined;
+  for (const marketplace of [...new Set([config.marketplace, "br", "bra", "na", "latam", "la", "us"])]) {
+    try {
+      await getToken({ ...config, marketplace });
+      attempts.push({ marketplace, result: "ok" });
+      working = marketplace;
+      break;
+    } catch (error) {
+      attempts.push({ marketplace, result: error instanceof CloudError ? `${error.status} ${error.detail.slice(0, 160)}` : String(error).slice(0, 160) });
+      cachedToken = undefined;
+    }
   }
+  if (!working) return { ...summary, token: false, attempts };
+  if (working !== config.marketplace) return { ...summary, token: false, attempts, hint: `Use INGRAM_CLOUD_MARKETPLACE=${working}` };
   try {
     const page = await cloudFetch<{ data?: CloudApiProduct[]; pagination?: { total?: number } }>(config, "products?offset=0&limit=3");
-    return { ...summary, token: true, products: page.pagination?.total ?? page.data?.length ?? 0, example: page.data?.[0] ? { name: page.data[0].name, serviceName: page.data[0].serviceName, prices: page.data[0].prices, billingPeriod: page.data[0].billingPeriod } : null };
+    return { ...summary, token: true, attempts, products: page.pagination?.total ?? page.data?.length ?? 0, example: page.data?.[0] ? { name: page.data[0].name, serviceName: page.data[0].serviceName, prices: page.data[0].prices, billingPeriod: page.data[0].billingPeriod } : null };
   } catch (error) {
     return { ...summary, token: true, products: false, detail: error instanceof CloudError ? `${error.status} ${error.detail || error.message}` : String(error).slice(0, 200) };
   }
