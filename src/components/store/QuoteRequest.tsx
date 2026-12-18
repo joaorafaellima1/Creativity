@@ -1,0 +1,177 @@
+"use client";
+
+import type { FormEvent } from "react";
+import { useRef, useState } from "react";
+import Link from "next/link";
+import { ArrowRight, LoaderCircle, Mail, MessageCircle, Minus, Plus, Trash2 } from "lucide-react";
+import { company, createWhatsappUrl } from "@/config/company";
+import { trackEvent } from "@/lib/analytics";
+import { priceBRL } from "@/lib/format";
+import { cartTotal, clearCart, setQuantity, useQuoteCart, type CartItem } from "@/components/store/quoteCart";
+
+const configuredEndpoint = process.env.NEXT_PUBLIC_CONTACT_FORM_ENDPOINT?.trim();
+const endpoint = configuredEndpoint?.startsWith("https://") ? configuredEndpoint : undefined;
+
+const inputClass = "mt-2 min-h-12 w-full rounded-md border border-neutral-400 bg-white px-3 py-3 text-base font-normal text-ink transition focus:border-blue-700";
+
+type Feedback = { text: string; kind: "success" | "error" | "whatsapp"; whatsapp?: string };
+
+function describeItems(items: CartItem[]) {
+  const lines = items.map((item) => `- ${item.quantity}x ${item.name} (cód. ${item.sku})${item.price !== null ? ` — ${priceBRL(item.price)} cada` : " — sob consulta"}`);
+  const total = cartTotal(items);
+  return [...lines, total ? `Total estimado: ${priceBRL(total)}` : ""].filter(Boolean);
+}
+
+export function QuoteRequest() {
+  const items = useQuoteCart();
+  const [sending, setSending] = useState(false);
+  const [feedback, setFeedback] = useState<Feedback>();
+  const pending = useRef(false);
+  const total = cartTotal(items);
+  const hasConsult = items.some((item) => item.price === null);
+
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (pending.current || !items.length) return;
+    const form = event.currentTarget;
+    const data = new FormData(form);
+    if (data.get("website") || data.get("consent") !== "aceito") return;
+
+    const customer = [
+      ["Nome", "name"], ["Empresa", "company"], ["CNPJ", "cnpj"], ["E-mail", "email"],
+      ["Telefone", "phone"], ["Cidade/UF", "city"], ["Observações", "notes"],
+    ].flatMap(([label, key]) => {
+      const value = String(data.get(key) ?? "").trim();
+      return value ? [`${label}: ${value}`] : [];
+    });
+    const lines = ["Pedido de orçamento pela loja", "", ...describeItems(items), "", ...customer];
+    const whatsapp = createWhatsappUrl(lines.join("\n"));
+    const analytics = { value: total || undefined, currency: "BRL", items: items.length };
+    const submitter = (event.nativeEvent as SubmitEvent).submitter as HTMLButtonElement | null;
+
+    if (!endpoint && submitter?.value === "email") {
+      const subject = `Orçamento pela loja: ${String(data.get("company") ?? "").trim() || "nova solicitação"}`;
+      window.location.assign(`mailto:${company.email}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(lines.join("\n"))}`);
+      setFeedback({ kind: "success", text: `Seu programa de e-mail foi aberto com o orçamento preenchido. Se ele não abrir, escreva para ${company.email}.` });
+      trackEvent("quote_request_email", analytics);
+      return;
+    }
+
+    if (!endpoint) {
+      window.open(whatsapp, "_blank", "noopener,noreferrer");
+      setFeedback({ kind: "whatsapp", text: "Orçamento preparado. Revise e envie pelo WhatsApp.", whatsapp });
+      trackEvent("quote_request_whatsapp", analytics);
+      return;
+    }
+
+    pending.current = true;
+    setSending(true);
+    setFeedback(undefined);
+    data.set("interest", "Loja: pedido de orçamento");
+    data.set("challenge", lines.join("\n"));
+    try {
+      const response = await fetch(endpoint, { method: "POST", body: data, headers: { Accept: "application/json" }, signal: AbortSignal.timeout(12000) });
+      if (!response.ok) throw new Error("Falha de envio");
+      setFeedback({ kind: "success", text: "Pedido de orçamento enviado. A Creativity confirma valores, frete e prazo pelo e-mail informado." });
+      trackEvent("quote_request_submit", analytics);
+      form.reset();
+      clearCart();
+    } catch {
+      setFeedback({ kind: "error", text: "O envio não foi confirmado. Tente novamente ou continue pelo WhatsApp.", whatsapp });
+      trackEvent("quote_request_error");
+    } finally {
+      pending.current = false;
+      setSending(false);
+    }
+  }
+
+  if (!items.length && feedback?.kind !== "success") {
+    return (
+      <div className="rounded-lg border border-line bg-white p-6 sm:p-8">
+        <h2 className="text-2xl font-semibold text-ink">Seu orçamento está vazio</h2>
+        <p className="mt-3 leading-7 text-neutral-700">Escolha os produtos na loja e volte aqui para enviar o pedido.</p>
+        <Link className="site-button mt-6" href="/loja">Ver produtos <ArrowRight aria-hidden size={17} /></Link>
+      </div>
+    );
+  }
+
+  return (
+    <div className="grid items-start gap-8 lg:grid-cols-[1.1fr_0.9fr]">
+      <section aria-labelledby="quote-items" className="rounded-lg border border-line bg-white p-5 sm:p-8">
+        <h2 className="text-2xl font-semibold text-ink" id="quote-items">Itens</h2>
+        <ul className="mt-4 divide-y divide-line">
+          {items.map((item) => (
+            <li className="flex flex-col gap-3 py-4 sm:flex-row sm:items-center sm:justify-between" key={item.sku}>
+              <div className="min-w-0">
+                <p className="font-semibold leading-6 text-ink">{item.name}</p>
+                <p className="text-sm text-neutral-700">{item.brand ? `${item.brand} · ` : ""}Cód. {item.sku} · {item.price !== null ? priceBRL(item.price) : "Sob consulta"}</p>
+              </div>
+              <div className="flex shrink-0 items-center gap-2">
+                <button aria-label={`Diminuir quantidade de ${item.name}`} className="grid size-10 cursor-pointer place-items-center rounded-md border border-line hover:border-blue-700" onClick={() => setQuantity(item.sku, item.quantity - 1)} type="button"><Minus aria-hidden size={16} /></button>
+                <input aria-label={`Quantidade de ${item.name}`} className="h-10 w-16 rounded-md border border-neutral-400 text-center" inputMode="numeric" min={1} max={999} onChange={(event) => setQuantity(item.sku, Number(event.target.value) || 1)} type="number" value={item.quantity} />
+                <button aria-label={`Aumentar quantidade de ${item.name}`} className="grid size-10 cursor-pointer place-items-center rounded-md border border-line hover:border-blue-700" onClick={() => setQuantity(item.sku, item.quantity + 1)} type="button"><Plus aria-hidden size={16} /></button>
+                <button aria-label={`Remover ${item.name}`} className="grid size-10 cursor-pointer place-items-center rounded-md text-red-700 hover:bg-red-50" onClick={() => setQuantity(item.sku, 0)} type="button"><Trash2 aria-hidden size={16} /></button>
+              </div>
+            </li>
+          ))}
+        </ul>
+        <div className="mt-4 border-t border-line pt-4">
+          <p className="flex justify-between text-lg font-semibold text-ink"><span>Total estimado</span><span>{priceBRL(total)}</span></p>
+          <p className="mt-2 text-sm leading-6 text-neutral-700">
+            {hasConsult ? "Itens sob consulta não entram no total. " : ""}Valores sujeitos a confirmação de estoque, frete e impostos.
+          </p>
+        </div>
+      </section>
+
+      <form className="rounded-lg border border-line bg-white p-5 sm:p-8" method="post" onSubmit={handleSubmit}>
+        <h2 className="text-2xl font-semibold text-ink">Dados para o orçamento</h2>
+        <div className="mt-6 grid gap-5">
+          <Field label="Nome" required><input className={inputClass} name="name" autoComplete="name" maxLength={100} required /></Field>
+          <Field label="Empresa" required><input className={inputClass} name="company" autoComplete="organization" maxLength={120} required /></Field>
+          <Field label="CNPJ"><input className={inputClass} name="cnpj" inputMode="numeric" maxLength={18} placeholder="00.000.000/0000-00" /></Field>
+          <Field label="E-mail" required><input className={inputClass} name="email" type="email" autoComplete="email" maxLength={254} required /></Field>
+          <Field label="Telefone ou WhatsApp"><input className={inputClass} name="phone" type="tel" autoComplete="tel" maxLength={32} /></Field>
+          <Field label="Cidade/UF de entrega"><input className={inputClass} name="city" autoComplete="address-level2" maxLength={80} /></Field>
+          <Field label="Observações"><textarea className={`${inputClass} min-h-24 resize-y`} name="notes" rows={3} maxLength={600} /></Field>
+        </div>
+        <div hidden><label>Site<input name="website" tabIndex={-1} autoComplete="off" /></label></div>
+        <div className="mt-5 flex items-start gap-3">
+          <input className="mt-1 size-5 shrink-0 accent-blue-700" id="quote-consent" type="checkbox" name="consent" value="aceito" required />
+          <p className="text-sm leading-6 text-neutral-700">
+            <label htmlFor="quote-consent">Autorizo o uso dos meus dados para retorno sobre este orçamento.</label>{" "}
+            <Link className="font-semibold text-blue-700 underline" href="/politica-de-privacidade">Política de Privacidade</Link>.
+          </p>
+        </div>
+        {endpoint ? (
+          <button className="site-button mt-6 w-full cursor-pointer disabled:cursor-wait disabled:opacity-70" disabled={sending} type="submit">
+            {sending ? "Enviando…" : "Enviar pedido de orçamento"}
+            {sending ? <LoaderCircle aria-hidden className="animate-spin" size={17} /> : <ArrowRight aria-hidden size={17} />}
+          </button>
+        ) : (
+          <div className="mt-6 flex flex-wrap gap-3">
+            <button className="site-button cursor-pointer" name="channel" type="submit" value="email">Enviar por e-mail <Mail aria-hidden size={17} /></button>
+            <button className="site-button site-button-outline-dark cursor-pointer" name="channel" type="submit" value="whatsapp">Enviar pelo WhatsApp <MessageCircle aria-hidden size={17} /></button>
+          </div>
+        )}
+        <div aria-live="polite">
+          {feedback && (
+            <div className={`mt-4 rounded-md px-4 py-3 text-sm leading-6 ${feedback.kind === "error" ? "bg-red-50 text-red-900" : "bg-mist text-ink"}`}>
+              <p>{feedback.text}</p>
+              {feedback.whatsapp && <a className="site-text-link mt-2 underline" href={feedback.whatsapp} target="_blank" rel="noopener noreferrer">Abrir WhatsApp <ArrowRight aria-hidden size={16} /></a>}
+            </div>
+          )}
+        </div>
+      </form>
+    </div>
+  );
+}
+
+function Field({ label, required = false, children }: { label: string; required?: boolean; children: React.ReactNode }) {
+  return (
+    <label className="block text-sm font-semibold text-ink">
+      {label}
+      {required && <span aria-hidden className="ml-0.5 text-red-700">*</span>}
+      {children}
+    </label>
+  );
+}

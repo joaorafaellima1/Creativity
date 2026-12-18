@@ -22,3 +22,7 @@ export function absoluteUrl(path = "") {
   const base = process.env.NEXT_PUBLIC_SITE_URL || "https://creativity.eti.br";
   return new URL(path.startsWith("/") ? path : `/${path}`, base).href;
 }
+
+export function priceBRL(value: number) {
+  return new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(value);
+}

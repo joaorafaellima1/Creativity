@@ -9,7 +9,10 @@ import { Icon } from "@/components/ui/Icon";
 import { hasPublishedArticles } from "@/data/articles";
 import { portfolioPillars } from "@/data/portfolio";
 
+const storeEnabled = process.env.NEXT_PUBLIC_STORE_ENABLED === "true";
+
 const links = [
+  ...(storeEnabled ? [["Loja", "/loja"]] : []),
   ["Segmentos", "/segmentos"], ["Metodologia", "/metodologia"],
   ...(hasPublishedArticles ? [["Conteúdos", "/conteudos"]] : []), ["Sobre", "/sobre"],
 ];

@@ -37,9 +37,31 @@ NEXT_PUBLIC_SITE_URL=https://creativity.eti.br
 NEXT_PUBLIC_CONTACT_FORM_ENDPOINT=
 NEXT_PUBLIC_GA_ID=
 NEXT_PUBLIC_GTM_ID=
+
+# Loja integrada à Ingram Micro (ver seção abaixo)
+NEXT_PUBLIC_STORE_ENABLED=
+INGRAM_CLIENT_ID=
+INGRAM_CLIENT_SECRET=
+INGRAM_CUSTOMER_NUMBER=
+INGRAM_COUNTRY_CODE=BR
+INGRAM_ENVIRONMENT=sandbox
+INGRAM_SENDER_ID=Creativity-Loja
+STORE_MARKUP_PERCENT=20
+STORE_DEMO=
 ```
 
 Sem endpoint de formulário, os contatos continuam pelo WhatsApp. Analytics é opcional e depende do consentimento do visitante.
+
+## Loja (Ingram Micro)
+
+A rota `/loja` busca catálogo, preço e estoque na [Reseller API v6 da Ingram Micro](https://developer.ingrammicro.com/reseller). O visitante monta um orçamento e envia por e-mail, WhatsApp ou pelo endpoint do formulário. Não há pagamento online nesta fase.
+
+- `INGRAM_CLIENT_ID` e `INGRAM_CLIENT_SECRET`: chaves do app no portal developer.ingrammicro.com. Cadastre só no painel da Hostinger, nunca no repositório.
+- `INGRAM_CUSTOMER_NUMBER`: número de cliente da Creativity na Ingram.
+- `INGRAM_ENVIRONMENT`: `sandbox` para testes, `production` depois que a Ingram aprovar o app.
+- `STORE_MARKUP_PERCENT`: margem aplicada sobre o custo da Ingram. O preço nunca fica abaixo do MAP do fabricante. O custo não é enviado ao navegador.
+- `NEXT_PUBLIC_STORE_ENABLED=true`: mostra "Loja" no menu e no sitemap. Como é uma variável pública, exige novo build.
+- `STORE_DEMO=true`: mostra produtos de demonstração quando as credenciais ainda não existem. Sem credenciais e sem essa variável, a loja exibe "Catálogo em implantação".
 
 ## Erro EACCES
 
