@@ -8,7 +8,7 @@ export const company = {
   brandName: "Creativity",
   domain: "creativity.eti.br",
   /** ID da propriedade GA4. A variável NEXT_PUBLIC_GA_ID, se definida, tem prioridade. */
-  googleAnalyticsId: "",
+  googleAnalyticsId: "G-50E57P0W6W",
   siteUrl: process.env.NEXT_PUBLIC_SITE_URL || "https://creativity.eti.br",
   phoneDisplay: "(43) 99686-9225",
   whatsappNumber: "5543996869225",
