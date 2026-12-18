@@ -127,7 +127,7 @@ export function QuoteRequest() {
         <div className="mt-4 border-t border-line pt-4">
           <p className="flex justify-between text-lg font-semibold text-ink"><span>Total estimado</span><span>{priceBRL(total)}</span></p>
           <p className="mt-2 text-sm leading-6 text-neutral-700">
-            {hasConsult ? "Itens sob consulta não entram no total. " : ""}{states.length ? `Preços para entrega em ${states.join(", ")}. ` : ""}Valores sujeitos a confirmação de estoque, frete e impostos. Venda exclusiva para CNPJ.
+            {hasConsult ? "Itens sob consulta não entram no total. " : ""}{states.length ? `Preços para entrega em ${states.join(", ")}. ` : ""}Valores sujeitos a confirmação de estoque, frete e impostos. Venda exclusiva para CNPJ, com nota fiscal emitida pelo distribuidor.
           </p>
         </div>
       </section>

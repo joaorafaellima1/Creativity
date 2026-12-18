@@ -87,7 +87,7 @@ export default async function ProductPage({ params }: Props) {
               </p>
               <AddToQuoteButton product={{ sku: product.sku, name: product.name, brand: product.brand, price: product.price, state: shipToState }} />
               <div className="mt-3"><CartLink /></div>
-              <p className="mt-4 text-xs leading-5 text-neutral-700">Venda exclusiva para empresas com CNPJ. Preço para entrega em {shipToState}, sujeito a confirmação de estoque, frete e impostos.</p>
+              <p className="mt-4 text-xs leading-5 text-neutral-700">Venda exclusiva para empresas com CNPJ, faturada e entregue direto pelo distribuidor. Preço para entrega em {shipToState}, sujeito a confirmação de estoque, frete e impostos.</p>
             </div>
 
             {product.content?.summary && (
