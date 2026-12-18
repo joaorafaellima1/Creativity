@@ -7,6 +7,7 @@ import { ArrowRight, LoaderCircle, Mail, MessageCircle, Minus, Plus, Trash2 } fr
 import { company, createWhatsappUrl } from "@/config/company";
 import { trackEvent } from "@/lib/analytics";
 import { priceBRL } from "@/lib/format";
+import { formatCnpj, isValidCnpj } from "@/lib/store/cnpj.mjs";
 import { cartTotal, clearCart, setQuantity, useQuoteCart, type CartItem } from "@/components/store/quoteCart";
 
 const configuredEndpoint = process.env.NEXT_PUBLIC_CONTACT_FORM_ENDPOINT?.trim();
@@ -29,6 +30,8 @@ export function QuoteRequest() {
   const pending = useRef(false);
   const total = cartTotal(items);
   const hasConsult = items.some((item) => item.price === null);
+  const states = [...new Set(items.map((item) => item.state).filter(Boolean))];
+  const [cnpj, setCnpj] = useState("");
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -36,6 +39,11 @@ export function QuoteRequest() {
     const form = event.currentTarget;
     const data = new FormData(form);
     if (data.get("website") || data.get("consent") !== "aceito") return;
+    if (!isValidCnpj(data.get("cnpj"))) {
+      setFeedback({ kind: "error", text: "Informe um CNPJ válido. A loja vende apenas para empresas." });
+      form.querySelector<HTMLInputElement>("input[name=cnpj]")?.focus();
+      return;
+    }
 
     const customer = [
       ["Nome", "name"], ["Empresa", "company"], ["CNPJ", "cnpj"], ["E-mail", "email"],
@@ -44,7 +52,7 @@ export function QuoteRequest() {
       const value = String(data.get(key) ?? "").trim();
       return value ? [`${label}: ${value}`] : [];
     });
-    const lines = ["Pedido de orçamento pela loja", "", ...describeItems(items), "", ...customer];
+    const lines = ["Pedido de orçamento pela loja", states.length ? `Preços consultados para entrega em: ${states.join(", ")}` : "", "", ...describeItems(items), "", ...customer].filter((line, index) => line || index > 1);
     const whatsapp = createWhatsappUrl(lines.join("\n"));
     const analytics = { value: total || undefined, currency: "BRL", items: items.length };
     const submitter = (event.nativeEvent as SubmitEvent).submitter as HTMLButtonElement | null;
@@ -75,6 +83,7 @@ export function QuoteRequest() {
       setFeedback({ kind: "success", text: "Pedido de orçamento enviado. A Creativity confirma valores, frete e prazo pelo e-mail informado." });
       trackEvent("quote_request_submit", analytics);
       form.reset();
+      setCnpj("");
       clearCart();
     } catch {
       setFeedback({ kind: "error", text: "O envio não foi confirmado. Tente novamente ou continue pelo WhatsApp.", whatsapp });
@@ -118,7 +127,7 @@ export function QuoteRequest() {
         <div className="mt-4 border-t border-line pt-4">
           <p className="flex justify-between text-lg font-semibold text-ink"><span>Total estimado</span><span>{priceBRL(total)}</span></p>
           <p className="mt-2 text-sm leading-6 text-neutral-700">
-            {hasConsult ? "Itens sob consulta não entram no total. " : ""}Valores sujeitos a confirmação de estoque, frete e impostos.
+            {hasConsult ? "Itens sob consulta não entram no total. " : ""}{states.length ? `Preços para entrega em ${states.join(", ")}. ` : ""}Valores sujeitos a confirmação de estoque, frete e impostos. Venda exclusiva para CNPJ.
           </p>
         </div>
       </section>
@@ -128,10 +137,10 @@ export function QuoteRequest() {
         <div className="mt-6 grid gap-5">
           <Field label="Nome" required><input className={inputClass} name="name" autoComplete="name" maxLength={100} required /></Field>
           <Field label="Empresa" required><input className={inputClass} name="company" autoComplete="organization" maxLength={120} required /></Field>
-          <Field label="CNPJ"><input className={inputClass} name="cnpj" inputMode="numeric" maxLength={18} placeholder="00.000.000/0000-00" /></Field>
+          <Field label="CNPJ" required><input className={inputClass} name="cnpj" inputMode="numeric" maxLength={18} onChange={(event) => setCnpj(formatCnpj(event.target.value))} pattern="\d{2}\.?\d{3}\.?\d{3}/?\d{4}-?\d{2}" placeholder="00.000.000/0000-00" required value={cnpj} /></Field>
           <Field label="E-mail" required><input className={inputClass} name="email" type="email" autoComplete="email" maxLength={254} required /></Field>
           <Field label="Telefone ou WhatsApp"><input className={inputClass} name="phone" type="tel" autoComplete="tel" maxLength={32} /></Field>
-          <Field label="Cidade/UF de entrega"><input className={inputClass} name="city" autoComplete="address-level2" maxLength={80} /></Field>
+          <Field label="Cidade/UF de entrega" required><input className={inputClass} name="city" autoComplete="address-level2" maxLength={80} required /></Field>
           <Field label="Observações"><textarea className={`${inputClass} min-h-24 resize-y`} name="notes" rows={3} maxLength={600} /></Field>
         </div>
         <div hidden><label>Site<input name="website" tabIndex={-1} autoComplete="off" /></label></div>

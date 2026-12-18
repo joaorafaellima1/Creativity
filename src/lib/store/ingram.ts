@@ -17,6 +17,7 @@ export type IngramCatalogItem = {
   ingramPartNumber?: string;
   vendorPartNumber?: string;
   vendorName?: string;
+  upcCode?: string;
   description?: string;
   extraDescription?: string;
   category?: string;
@@ -24,6 +25,9 @@ export type IngramCatalogItem = {
   productType?: string;
   type?: string;
   discontinued?: string;
+  directShip?: string;
+  hasWarranty?: string;
+  newProduct?: string;
 };
 
 export type IngramSearchResponse = {
@@ -37,6 +41,7 @@ export type IngramPriceAvailability = {
   ingramPartNumber?: string;
   productStatusCode?: string;
   productAuthorized?: boolean;
+  returnableProduct?: boolean;
   pricing?: { currencyCode?: string; customerPrice?: number; mapPrice?: number; retailPrice?: number };
   availability?: { available?: boolean; totalAvailability?: number };
 };
@@ -130,12 +135,16 @@ export function searchIngramCatalog(config: IngramConfig, keyword: string, pageN
   return ingramFetch<IngramSearchResponse>(config, `/resellers/v6/catalog?${params}`, { method: "GET", revalidate: 600 });
 }
 
-export async function getIngramPriceAndAvailability(config: IngramConfig, partNumbers: string[]) {
+/** shipToState: UF de entrega. A Ingram Brasil calcula o preço conforme o estado (atributo shiptostatebrazil). */
+export async function getIngramPriceAndAvailability(config: IngramConfig, partNumbers: string[], shipToState?: string) {
   if (!partNumbers.length) return [];
   const params = new URLSearchParams({ includeAvailability: "true", includePricing: "true", includeProductAttributes: "false" });
   const result = await ingramFetch<IngramPriceAvailability[]>(config, `/resellers/v6/catalog/priceandavailability?${params}`, {
     method: "POST",
-    body: JSON.stringify({ products: partNumbers.slice(0, 50).map((ingramPartNumber) => ({ ingramPartNumber })) }),
+    body: JSON.stringify({ products: partNumbers.slice(0, 50).map((ingramPartNumber) => ({
+      ingramPartNumber,
+      ...(shipToState ? { additionalAttributes: [{ attributeName: "shiptostatebrazil", attributeValue: shipToState }] } : {}),
+    })) }),
   });
   return Array.isArray(result) ? result : [];
 }
@@ -169,9 +178,11 @@ export async function diagnoseIngram() {
       return `${result.recordsFound ?? 0} resultados; exemplo: ${result.catalog?.[0]?.description?.slice(0, 60) ?? "-"}`;
     });
   }
-  if (sku) await run("preco_estoque", async () => {
-    const [entry] = await getIngramPriceAndAvailability(config, [sku!]);
-    return entry ? `moeda ${entry.pricing?.currencyCode ?? "?"}, status ${entry.productStatusCode ?? "?"}, disponível ${entry.availability?.available ?? "?"}` : "sem retorno";
-  });
+  if (sku) for (const uf of [undefined, "PR", "SP", "AM"]) {
+    await run(`preco_estoque_${uf ?? "sem_uf"}`, async () => {
+      const [entry] = await getIngramPriceAndAvailability(config, [sku!], uf);
+      return entry ? `moeda ${entry.pricing?.currencyCode ?? "?"}, custo ${entry.pricing?.customerPrice ?? "?"}, disponível ${entry.availability?.available ?? "?"}` : "sem retorno";
+    });
+  }
   return { ...summary, steps };
 }

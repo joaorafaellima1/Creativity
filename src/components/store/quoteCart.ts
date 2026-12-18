@@ -2,7 +2,8 @@
 
 import { useSyncExternalStore } from "react";
 
-export type CartItem = { sku: string; name: string; brand?: string; price: number | null; quantity: number };
+/** state: UF de entrega usada no preço quando o item foi adicionado. */
+export type CartItem = { sku: string; name: string; brand?: string; price: number | null; state?: string; quantity: number };
 
 const key = "creativity-orcamento-v1";
 const changeEvent = "creativity-orcamento-change";

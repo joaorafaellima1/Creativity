@@ -78,3 +78,25 @@ test("loja aplica margem, respeita o MAP e esconde o custo", async () => {
   assert.doesNotMatch(read("src/components/store/QuoteRequest.tsx"), /INGRAM_/);
   assert.match(read("src/lib/store/ingram.ts"), /process\.env\.INGRAM_CLIENT_SECRET/);
 });
+
+test("orçamento da loja exige CNPJ válido", async () => {
+  const { isValidCnpj, formatCnpj, normalizeState } = await import("../src/lib/store/cnpj.mjs");
+  assert.equal(isValidCnpj("23.078.241/0001-59"), true);
+  assert.equal(isValidCnpj("23078241000159"), true);
+  assert.equal(isValidCnpj("23.078.241/0001-58"), false);
+  assert.equal(isValidCnpj("11.111.111/1111-11"), false);
+  assert.equal(formatCnpj("23078241000159"), "23.078.241/0001-59");
+  assert.equal(normalizeState("sp"), "SP");
+  assert.equal(normalizeState("XX"), "PR");
+  assert.match(read("src/components/store/QuoteRequest.tsx"), /isValidCnpj/);
+  assert.match(read("src/lib/store/ingram.ts"), /shiptostatebrazil/);
+});
+
+test("margem por categoria usa a primeira regra e cai no padrão", async () => {
+  const { markupFor } = await import("../src/lib/store/pricing.mjs");
+  const rules = [{ terms: ["notebook"], percent: 12 }, { terms: ["monitor"], percent: 18 }];
+  assert.equal(markupFor("Notebook e Tablet", rules, 20), 12);
+  assert.equal(markupFor("TV, Monitor e Monitor Touch Monitor para Computador", rules, 20), 18);
+  assert.equal(markupFor("Impressora", rules, 20), 20);
+  assert.equal(markupFor(undefined, rules, 20), 20);
+});
