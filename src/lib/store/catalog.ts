@@ -1,9 +1,9 @@
 import { demoProducts } from "@/data/store";
 import { getProductContent, getProductImage, type ProductContent } from "@/lib/store/icecat";
-import { getIngramConfig, getIngramPriceAndAvailability, IngramError, searchIngramCatalog } from "@/lib/store/ingram";
+import { getIngramConfig, getIngramPriceAndAvailability, IngramError, searchIngramCatalog, type IngramCatalogItem, type IngramPriceAvailability } from "@/lib/store/ingram";
 import { prettyBrand, prettyName } from "@/lib/store/text.mjs";
 import { categoryMargins } from "@/data/store-margins";
-import { markupFor, parseMarkup, salePrice, stockLabel } from "@/lib/store/pricing.mjs";
+import { earliestEta, markupFor, parseMarkup, purchasable, salePrice, stockLabel, warehouseStock } from "@/lib/store/pricing.mjs";
 
 export type StoreProduct = {
   sku: string;
@@ -16,13 +16,20 @@ export type StoreProduct = {
   /** Preço de venda já com margem, em BRL. null = sob consulta. */
   price: number | null;
   stock: { status: "disponivel" | "consulta"; label: string };
+  /** O fabricante exige os dados do usuário final no pedido. */
+  endUserRequired?: boolean;
 };
+
+export type CatalogFilters = { category?: string; vendor?: string };
 
 export type StoreMode = "live" | "demo" | "off";
 
 export type CatalogResult = {
   mode: StoreMode;
   query: string;
+  filters: CatalogFilters;
+  /** Categorias e fabricantes presentes nesta página, para completar os filtros. */
+  pageFacets: { categories: string[]; vendors: string[] };
   page: number;
   totalPages: number;
   total: number;
@@ -39,34 +46,47 @@ export function getStoreMode(): StoreMode {
   return "off";
 }
 
-export async function getCatalog(query: string, page: number, shipToState: string): Promise<CatalogResult> {
+const isTrue = (value?: string | boolean) => value === true || String(value).toLowerCase() === "true";
+const sellableCurrency = (pna?: IngramPriceAvailability) => (pna?.pricing?.currencyCode ? ["BRL", "BRR"].includes(pna.pricing.currencyCode) : true);
+const categoryText = (item: IngramCatalogItem) => `${item.category ?? ""} ${item.subCategory ?? ""}`;
+
+function priceFor(item: IngramCatalogItem, pna: IngramPriceAvailability | undefined) {
+  return pna?.pricing && sellableCurrency(pna) ? salePrice(pna.pricing, markupFor(categoryText(item), categoryMargins, parseMarkup(process.env.STORE_MARKUP_PERCENT))) : null;
+}
+
+export async function getCatalog(query: string, page: number, shipToState: string, filters: CatalogFilters = {}): Promise<CatalogResult> {
   const mode = getStoreMode();
-  const base = { mode, query, page, totalPages: 1, total: 0, products: [] as StoreProduct[] };
+  const base = { mode, query, filters, pageFacets: { categories: [] as string[], vendors: [] as string[] }, page, totalPages: 1, total: 0, products: [] as StoreProduct[] };
   if (mode === "off") return base;
-  if (mode === "demo") return demoCatalog(query, page);
+  if (mode === "demo") return { ...base, ...demoCatalog(query, page) };
 
   const config = getIngramConfig()!;
-  const markup = parseMarkup(process.env.STORE_MARKUP_PERCENT);
   try {
-    const search = await searchIngramCatalog(config, query, page, PAGE_SIZE);
-    const items = (search.catalog ?? []).filter((item) => item.ingramPartNumber && item.discontinued !== "True");
-    const prices = await getIngramPriceAndAvailability(config, items.map((item) => item.ingramPartNumber!), shipToState);
+    const search = await searchIngramCatalog(config, query, page, PAGE_SIZE, { category: filters.category ?? "", vendor: filters.vendor ?? "" });
+    const found = (search.catalog ?? []).filter((item) => item.ingramPartNumber);
+    const pageFacets = {
+      categories: [...new Set(found.map((item) => item.category).filter((value): value is string => Boolean(value)))],
+      vendors: [...new Set(found.map((item) => item.vendorName).filter((value): value is string => Boolean(value)))],
+    };
+    const items = found.filter((item) => purchasable(item));
+    const prices = await getIngramPriceAndAvailability(config, items.map((item) => item.ingramPartNumber!), shipToState, { cacheSeconds: 300 });
     const bySku = new Map(prices.map((entry) => [entry.ingramPartNumber, entry]));
-    const allProducts = items.map((item) => {
-      const pna = bySku.get(item.ingramPartNumber);
-      // A Ingram Brasil devolve "BRR" como código do real.
-      const sellable = pna?.pricing?.currencyCode ? ["BRL", "BRR"].includes(pna.pricing.currencyCode) : true;
-      const product: StoreProduct = {
-        sku: item.ingramPartNumber!,
-        vendorPartNumber: item.vendorPartNumber,
-        name: prettyName(item.description || item.vendorPartNumber || item.ingramPartNumber!),
-        brand: item.vendorName ? prettyBrand(item.vendorName) : undefined,
-        category: prettyName(item.subCategory || item.category),
-        price: pna?.pricing && sellable ? salePrice(pna.pricing, markupFor(`${item.category ?? ""} ${item.subCategory ?? ""}`, categoryMargins, markup)) : null,
-        stock: stockLabel(pna?.availability),
-      };
-      return { product, item };
-    });
+    const allProducts = items
+      .filter((item) => purchasable(item, bySku.get(item.ingramPartNumber)))
+      .map((item) => {
+        const pna = bySku.get(item.ingramPartNumber);
+        const product: StoreProduct = {
+          sku: item.ingramPartNumber!,
+          vendorPartNumber: item.vendorPartNumber,
+          name: prettyName(item.description || item.vendorPartNumber || item.ingramPartNumber!),
+          brand: item.vendorName ? prettyBrand(item.vendorName) : undefined,
+          category: prettyName(item.subCategory || item.category),
+          price: priceFor(item, pna),
+          stock: stockLabel(pna?.availability),
+          endUserRequired: isTrue(item.endUserRequired) || pna?.endUserInfoRequired === true,
+        };
+        return { product, item };
+      });
     // Só mostra o que tem estoque na Ingram agora; o restante continua disponível por cotação no contato.
     const inStock = allProducts.filter(({ product }) => product.stock.status === "disponivel");
     const products = await Promise.all(inStock.map(async ({ product, item }) => ({
@@ -74,20 +94,20 @@ export async function getCatalog(query: string, page: number, shipToState: strin
       image: await getProductImage({ gtin: item.upcCode, brand: item.vendorName ? prettyBrand(item.vendorName) : undefined, code: item.vendorPartNumber }),
     })));
     const total = Number(search.recordsFound ?? allProducts.length);
-    return { ...base, products, total, totalPages: Math.max(1, Math.ceil(total / PAGE_SIZE)) };
+    return { ...base, pageFacets, products, total, totalPages: Math.max(1, Math.ceil(total / PAGE_SIZE)) };
   } catch (error) {
     console.error("[loja] Ingram", error instanceof IngramError ? `${error.status} ${error.message} ${error.detail}` : error);
     return { ...base, error: "Não foi possível consultar o catálogo agora. Tente novamente em alguns minutos ou fale com a Creativity." };
   }
 }
 
-function demoCatalog(query: string, page: number): CatalogResult {
+function demoCatalog(query: string, page: number) {
   const term = query.trim().toLowerCase();
   const filtered = term
     ? demoProducts.filter((product) => [product.name, product.brand, product.category, product.sku].some((field) => field?.toLowerCase().includes(term)))
     : demoProducts;
   const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
-  return { mode: "demo", query, page, totalPages, total: filtered.length, products: filtered.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE) };
+  return { mode: "demo" as const, query, page, totalPages, total: filtered.length, products: filtered.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE) };
 }
 
 export type ProductDetail = StoreProduct & {
@@ -96,6 +116,16 @@ export type ProductDetail = StoreProduct & {
   productType?: string;
   /** Quantidade disponível na Ingram no momento da consulta. */
   quantity?: number;
+  /** Estoque por centro de distribuição da Ingram. */
+  warehouses: { location: string; quantity: number; eta: string | null }[];
+  /** Previsão de reposição (AAAA-MM-DD) quando está sem estoque. */
+  eta: string | null;
+  acceptBackOrder: boolean;
+  discontinued: boolean;
+  /** Código Ingram do substituto indicado, quando o item sai de linha. */
+  replacementSku?: string;
+  /** Preço sugerido pelo fabricante, só quando é maior que o nosso preço. */
+  listPrice?: number;
   facts: { label: string; value: string }[];
   content: ProductContent | null;
 };
@@ -106,7 +136,7 @@ export async function getProduct(sku: string, shipToState: string): Promise<Prod
   if (mode === "off") return null;
   if (mode === "demo") {
     const product = demoProducts.find((item) => item.sku === sku);
-    return product ? { ...product, facts: [], content: null } : null;
+    return product ? { ...product, facts: [], content: null, warehouses: [], eta: null, acceptBackOrder: false, discontinued: false } : null;
   }
   const config = getIngramConfig()!;
   try {
@@ -114,10 +144,11 @@ export async function getProduct(sku: string, shipToState: string): Promise<Prod
     const item = search.catalog?.find((entry) => entry.ingramPartNumber?.toUpperCase() === sku.toUpperCase());
     if (!item) return null;
     const [[pna], content] = await Promise.all([
-      getIngramPriceAndAvailability(config, [item.ingramPartNumber!], shipToState),
+      getIngramPriceAndAvailability(config, [item.ingramPartNumber!], shipToState, { cacheSeconds: 120 }),
       getProductContent({ gtin: item.upcCode, brand: item.vendorName ? prettyBrand(item.vendorName) : undefined, code: item.vendorPartNumber }),
     ]);
-    const sellable = pna?.pricing?.currencyCode ? ["BRL", "BRR"].includes(pna.pricing.currencyCode) : true;
+    const price = purchasable(item, pna) ? priceFor(item, pna) : null;
+    const retail = pna?.pricing?.retailPrice;
     return {
       sku: item.ingramPartNumber!,
       vendorPartNumber: item.vendorPartNumber,
@@ -125,8 +156,15 @@ export async function getProduct(sku: string, shipToState: string): Promise<Prod
       brand: item.vendorName ? prettyBrand(item.vendorName) : undefined,
       category: prettyName(item.subCategory || item.category),
       image: content?.images[0] ?? null,
-      price: pna?.pricing && sellable ? salePrice(pna.pricing, markupFor(`${item.category ?? ""} ${item.subCategory ?? ""}`, categoryMargins, parseMarkup(process.env.STORE_MARKUP_PERCENT))) : null,
+      price,
       stock: stockLabel(pna?.availability),
+      endUserRequired: isTrue(item.endUserRequired) || pna?.endUserInfoRequired === true,
+      warehouses: warehouseStock(pna?.availability?.availabilityByWarehouse),
+      eta: earliestEta(pna?.availability?.availabilityByWarehouse),
+      acceptBackOrder: pna?.acceptBackOrder === true,
+      discontinued: !purchasable(item, pna),
+      replacementSku: item.replacementSku?.trim() || undefined,
+      listPrice: price !== null && sellableCurrency(pna) && typeof retail === "number" && retail > price * 1.02 ? retail : undefined,
       description: item.extraDescription ? prettyName(item.extraDescription) : undefined,
       upc: item.upcCode,
       productType: item.productType,
@@ -149,4 +187,30 @@ export async function getProduct(sku: string, shipToState: string): Promise<Prod
     console.error("[loja] produto", error instanceof IngramError ? `${error.status} ${error.message} ${error.detail}` : error);
     throw error;
   }
+}
+
+/** Preço de venda, custo e estoque de vários itens, para registrar orçamentos e propostas. Só no servidor. */
+export async function quoteSnapshot(skus: string[], shipToState: string) {
+  const result = new Map<string, { price: number | null; cost: number | null; inStock: boolean }>();
+  const config = getIngramConfig();
+  if (!config || !skus.length) return result;
+  for (let index = 0; index < skus.length; index += 50) {
+    const chunk = skus.slice(index, index + 50);
+    const [prices, items] = await Promise.all([
+      getIngramPriceAndAvailability(config, chunk, shipToState, { cacheSeconds: 120 }),
+      Promise.all(chunk.map((sku) => searchIngramCatalog(config, sku, 1, 5).then((search) => search.catalog?.find((entry) => entry.ingramPartNumber?.toUpperCase() === sku.toUpperCase())).catch(() => undefined))),
+    ]);
+    chunk.forEach((sku, position) => {
+      const pna = prices.find((entry) => entry.ingramPartNumber?.toUpperCase() === sku.toUpperCase());
+      const item = items[position] ?? { ingramPartNumber: sku };
+      const cost = pna?.pricing && sellableCurrency(pna) && typeof pna.pricing.customerPrice === "number" ? pna.pricing.customerPrice : null;
+      result.set(sku, { price: priceFor(item, pna), cost, inStock: stockLabel(pna?.availability).status === "disponivel" });
+    });
+  }
+  return result;
+}
+
+/** Preço de venda sobre um custo informado (por exemplo, preço especial de uma cotação da Ingram). */
+export function saleFromCost(cost: number, categoryHint: string) {
+  return salePrice({ customerPrice: cost }, markupFor(categoryHint, categoryMargins, parseMarkup(process.env.STORE_MARKUP_PERCENT)));
 }
