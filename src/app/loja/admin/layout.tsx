@@ -11,6 +11,7 @@ export const metadata: Metadata = { title: "Painel da loja", robots: { index: fa
 
 const links = [
   { href: "/loja/admin", label: "Orçamentos" },
+  { href: "/loja/admin/fotos", label: "Fotos" },
   { href: "/loja/admin/cotacoes", label: "Cotações Ingram" },
   { href: "/loja/admin/eventos", label: "Avisos da Ingram" },
 ];

@@ -2,7 +2,8 @@ import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
   poweredByHeader: false,
-  experimental: { cpus: 2 },
+  // bodySizeLimit: upload de fotos dos produtos pelo painel da loja (até 3 MB por foto).
+  experimental: { cpus: 2, serverActions: { bodySizeLimit: "4mb" } },
   async headers() {
     return [{
       source: "/:path*",
