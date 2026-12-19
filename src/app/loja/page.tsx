@@ -47,7 +47,10 @@ export default async function StorePage({ searchParams }: Props) {
   const [catalog, facets] = await Promise.all([getCatalog(query, page, shipToState, { category, vendor }), getCatalogFacets()]);
   const pageHref = (target: number) => `/loja?${new URLSearchParams({ ...(typed ? { q: typed } : {}), ...(category ? { categoria: category } : {}), ...(vendor ? { fabricante: vendor } : {}), pagina: String(target) })}`;
   const categoryOptions = mergeFacet(facets.categories, catalog.pageFacets.categories, category).map((value) => ({ value, label: prettyName(value) }));
-  const vendorOptions = mergeFacet(facets.vendors, catalog.pageFacets.vendors, vendor).map((value) => ({ value, label: prettyBrand(value) }));
+  // Nomes diferentes na Ingram podem virar a mesma marca (ex.: "DELL" e "DELL INC"): mostra uma vez só.
+  const vendorOptions = mergeFacet(facets.vendors, catalog.pageFacets.vendors, vendor)
+    .map((value) => ({ value, label: prettyBrand(value) }))
+    .filter((option, index, all) => option.value === vendor || all.findIndex((other) => other.label === option.label) === index);
   const heading = [query && `“${query}”`, category && prettyName(category), vendor && prettyBrand(vendor)].filter(Boolean).join(" · ");
 
   return (
