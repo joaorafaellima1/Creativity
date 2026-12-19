@@ -100,3 +100,21 @@ test("margem por categoria usa a primeira regra e cai no padrão", async () => {
   assert.equal(markupFor("Impressora", rules, 20), 20);
   assert.equal(markupFor(undefined, rules, 20), 20);
 });
+
+test("loja: item vendável, previsão de reposição e estoque por centro de distribuição", async () => {
+  const { purchasable, earliestEta, warehouseStock } = await import("../src/lib/store/pricing.mjs");
+  assert.equal(purchasable({ discontinued: "False", authorizedToPurchase: "True" }, { productAuthorized: true }), true);
+  assert.equal(purchasable({}, undefined), true);
+  assert.equal(purchasable({ discontinued: "True" }), false);
+  assert.equal(purchasable({ authorizedToPurchase: "false" }), false);
+  assert.equal(purchasable({}, { productAuthorized: false }), false);
+  const future = new Date(Date.now() + 10 * 86_400_000).toISOString().slice(0, 10);
+  const later = new Date(Date.now() + 20 * 86_400_000).toISOString().slice(0, 10);
+  assert.equal(earliestEta([{ quantityBackorderedEta: later }, { quantityBackorderedEta: `${future}T00:00:00` }, { quantityBackorderedEta: "2000-01-01" }]), future);
+  assert.equal(earliestEta([]), null);
+  assert.deepEqual(warehouseStock([
+    { location: "Itapevi SP", quantityAvailable: 3 },
+    { location: "Curitiba PR", quantityAvailable: 12 },
+    { location: "Vazio", quantityAvailable: 0 },
+  ]).map((entry) => entry.location), ["Curitiba PR", "Itapevi SP"]);
+});

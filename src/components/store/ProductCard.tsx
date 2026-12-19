@@ -30,7 +30,7 @@ export function ProductCard({ product, state }: { product: StoreProduct; state: 
           <p className="text-2xl font-semibold tracking-tight text-ink">{product.price !== null ? priceBRL(product.price) : "Sob consulta"}</p>
           {product.price !== null && <p className="text-xs text-neutral-600">Preço para CNPJ · entrega em {state}</p>}
           <div className="relative z-10">
-            <AddToQuoteButton product={{ sku: product.sku, name: product.name, brand: product.brand, price: product.price, state }} />
+            <AddToQuoteButton product={{ sku: product.sku, name: product.name, brand: product.brand, price: product.price, state, endUserRequired: product.endUserRequired }} />
           </div>
         </div>
       </div>
