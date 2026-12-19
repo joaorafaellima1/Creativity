@@ -54,6 +54,7 @@ ICECAT_API_TOKEN=
 STORE_ADMIN_PASSWORD=
 STORE_DATA_DIR=
 INGRAM_WEBHOOK_SECRET=
+INGRAM_CUSTOMER_CONTACT=
 ```
 
 Sem endpoint de formulário, os contatos continuam pelo WhatsApp. Analytics é opcional e depende do consentimento do visitante.
@@ -72,6 +73,7 @@ A rota `/loja` busca catálogo, preço e estoque na [Reseller API v6 da Ingram M
 - `STORE_STATUS_TOKEN`: senha livre para abrir `/api/loja/status?token=...`, que mostra em qual etapa a conexão com a Ingram falha. Sem ela, a rota responde 404.
 - `STORE_ADMIN_PASSWORD`: senha do painel interno em `/loja/admin` (mínimo de 10 caracteres). Sem ela, o painel fica desativado. Trocar a senha desconecta todo mundo.
 - `STORE_DATA_DIR` (opcional): pasta onde ficam os orçamentos, as propostas e os avisos da Ingram, em arquivos JSON. O padrão é `~/creativity-loja-dados`, fora da pasta do app, para não ser apagada nos deploys. Faça backup dessa pasta de vez em quando.
+- `INGRAM_CUSTOMER_CONTACT`: e-mail do seu usuário no portal da Ingram. A Ingram exige esse e-mail para listar as cotações no painel.
 - `INGRAM_WEBHOOK_SECRET` (opcional): chave secreta dos avisos automáticos da Ingram (estoque e status de pedido). Cadastre no portal de desenvolvedor da Ingram o endereço `https://creativity.eti.br/api/loja/webhooks/ingram` com a mesma chave. Sem ela, a rota responde 404.
 - A Ingram Brasil devolve preços com moeda `BRR` (real) e não aceita o filtro `type=Any` na busca.
 - `STORE_DEMO=true`: mostra produtos de demonstração quando as credenciais ainda não existem. Sem credenciais e sem essa variável, a loja exibe "Catálogo em implantação".

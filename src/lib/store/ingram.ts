@@ -243,14 +243,21 @@ export async function getIngramPriceAndAvailability(config: IngramConfig, partNu
 }
 
 /** Cotações ativas da Ingram (inclui preços especiais negociados com o fabricante). */
+/** A busca de cotações exige o e-mail do usuário cadastrado na Ingram (INGRAM_CUSTOMER_CONTACT). */
+function quoteHeaders(): Record<string, string> {
+  const contact = process.env.INGRAM_CUSTOMER_CONTACT?.trim();
+  if (!contact) throw new IngramError("Cadastre INGRAM_CUSTOMER_CONTACT (e-mail do seu usuário no portal da Ingram) para ver as cotações", 400);
+  return { "IM-CustomerContact": contact };
+}
+
 export async function searchIngramQuotes(config: IngramConfig, pageNumber = 1) {
   const params = new URLSearchParams({ pageNumber: String(pageNumber), pageSize: "50" });
-  const result = await ingramFetch<{ recordsFound?: number; quotes?: IngramQuoteSummary[] }>(config, `/resellers/v6/quotes/search?${params}`, { method: "GET" });
+  const result = await ingramFetch<{ recordsFound?: number; quotes?: IngramQuoteSummary[] }>(config, `/resellers/v6/quotes/search?${params}`, { method: "GET", headers: quoteHeaders() });
   return { total: Number(result.recordsFound ?? result.quotes?.length ?? 0), quotes: result.quotes ?? [] };
 }
 
 export function getIngramQuote(config: IngramConfig, quoteNumber: string) {
-  return ingramFetch<IngramQuoteDetail>(config, `/resellers/v6/quotes/${encodeURIComponent(quoteNumber)}`, { method: "GET" });
+  return ingramFetch<IngramQuoteDetail>(config, `/resellers/v6/quotes/${encodeURIComponent(quoteNumber)}`, { method: "GET", headers: quoteHeaders() });
 }
 
 /** Diagnóstico passo a passo da conexão, usado por /api/loja/status. Não expõe credenciais. */
