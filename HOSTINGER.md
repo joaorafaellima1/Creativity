@@ -55,6 +55,14 @@ STORE_ADMIN_PASSWORD=
 STORE_DATA_DIR=
 INGRAM_WEBHOOK_SECRET=
 INGRAM_CUSTOMER_CONTACT=
+
+# Assinaturas de nuvem (Ingram Cloud Marketplace API)
+INGRAM_CLOUD_API_URL=
+INGRAM_CLOUD_USERNAME=
+INGRAM_CLOUD_PASSWORD=
+INGRAM_CLOUD_SUBSCRIPTION_KEY=
+INGRAM_CLOUD_MARKETPLACE=br
+INGRAM_CLOUD_CLIENT_ID=
 ```
 
 Sem endpoint de formulário, os contatos continuam pelo WhatsApp. Analytics é opcional e depende do consentimento do visitante.
@@ -70,6 +78,7 @@ A rota `/loja` busca catálogo, preço e estoque na [Reseller API v6 da Ingram M
 - `NEXT_PUBLIC_STORE_ENABLED=true`: mostra "Loja" no menu e no sitemap. Como é uma variável pública, exige novo build.
 - `ICECAT_USERNAME` e `ICECAT_API_TOKEN`: conta gratuita do Open Icecat (icecat.biz), usada para buscar as fotos dos produtos pelo código de barras ou pela marca + código do fabricante. Sem foto, aparece o ícone da categoria.
 - A loja vende só para CNPJ (validado no orçamento), e o preço da Ingram é consultado com a UF de entrega (`shiptostatebrazil`). A UF padrão é PR, e o visitante pode trocar no seletor "Entrega em".
+- Nuvem (`/loja/nuvem`): a Reseller API só traz licenças em chave (ESD). As assinaturas CSP (Microsoft 365, Azure etc.) vêm da Cloud Marketplace API, configurada no menu SimpleAPI do painel do Cloud Marketplace (endereço, usuário e subscription key). A senha é a do usuário da API, e o marketplace é o código do país no endereço do painel. A margem usada é a de "Assinaturas recorrentes" em `src/data/store-margins.ts`.
 - `STORE_STATUS_TOKEN`: senha livre para abrir `/api/loja/status?token=...`, que mostra em qual etapa a conexão com a Ingram falha. Sem ela, a rota responde 404.
 - `STORE_ADMIN_PASSWORD`: senha do painel interno em `/loja/admin` (mínimo de 10 caracteres). Sem ela, o painel fica desativado. Trocar a senha desconecta todo mundo.
 - `STORE_DATA_DIR` (opcional): pasta onde ficam os orçamentos, as propostas e os avisos da Ingram, em arquivos JSON. O padrão é `~/creativity-loja-dados`, fora da pasta do app, para não ser apagada nos deploys. Faça backup dessa pasta de vez em quando.
