@@ -28,6 +28,13 @@ export type IngramCatalogItem = {
   directShip?: string;
   hasWarranty?: string;
   newProduct?: string;
+  /** "True" quando a Creativity está autorizada a comprar o item. */
+  authorizedToPurchase?: string;
+  /** Item comparável indicado pela Ingram quando este sai de linha. */
+  replacementSku?: string;
+  /** O fabricante exige dados do usuário final (comum em licenças e garantias). */
+  endUserRequired?: string;
+  hasDiscounts?: string;
 };
 
 export type IngramSearchResponse = {
@@ -37,13 +44,59 @@ export type IngramSearchResponse = {
   catalog?: IngramCatalogItem[];
 };
 
+export type IngramWarehouse = {
+  location?: string;
+  warehouseId?: string;
+  quantityAvailable?: number;
+  quantityBackordered?: number;
+  quantityBackorderedEta?: string;
+};
+
+export type IngramQuantityDiscount = { conditionType?: string; currencyCode?: string; quantity?: number; amount?: number };
+
 export type IngramPriceAvailability = {
   ingramPartNumber?: string;
   productStatusCode?: string;
+  productStatusMessage?: string;
   productAuthorized?: boolean;
   returnableProduct?: boolean;
-  pricing?: { currencyCode?: string; customerPrice?: number; mapPrice?: number; retailPrice?: number };
-  availability?: { available?: boolean; totalAvailability?: number };
+  acceptBackOrder?: boolean;
+  endUserInfoRequired?: boolean;
+  pricing?: { currencyCode?: string; customerPrice?: number; mapPrice?: number; retailPrice?: number; webDiscountsAvailable?: boolean; specialBidPricingAvailable?: boolean };
+  availability?: { available?: boolean; totalAvailability?: number; availabilityByWarehouse?: IngramWarehouse[] };
+  discounts?: { quantityDiscounts?: IngramQuantityDiscount[]; specialPricing?: { specialPricingDiscount?: number; specialPricingMinQuantity?: number; specialPricingExpirationDate?: string }[] }[];
+};
+
+export type IngramQuoteSummary = {
+  quoteName?: string;
+  quoteNumber?: string;
+  revision?: string;
+  endUserContact?: string;
+  specialBidNumber?: string;
+  quoteTotal?: number;
+  quoteStatus?: string;
+  ingramQuoteDate?: string;
+  lastModifiedDate?: string;
+  ingramQuoteExpiryDate?: string;
+};
+
+export type IngramQuoteDetail = IngramQuoteSummary & {
+  currencyCode?: string;
+  status?: string;
+  specialBidId?: string;
+  specialBidExpirationDate?: string;
+  endUserInfo?: { contact?: string; companyName?: string; city?: string; state?: string; email?: string };
+  products?: {
+    lineNumber?: string;
+    quantity?: number;
+    ingramPartNumber?: string;
+    vendorPartNumber?: string;
+    description?: string;
+    vendorName?: string;
+    vpnCategory?: string;
+    price?: { quotePrice?: number; msrp?: number; extendedQuotePrice?: number };
+  }[];
+  extendedQuotePriceTotal?: number;
 };
 
 const HOST = "https://api.ingrammicro.com:443";
@@ -105,9 +158,39 @@ export class IngramError extends Error {
   }
 }
 
-async function ingramFetch<T>(config: IngramConfig, path: string, init: RequestInit & { revalidate?: number } = {}): Promise<T> {
+/**
+ * Cache em memória do servidor. O cache do fetch do Next não serve aqui: o IM-CorrelationID muda a cada
+ * chamada e entra na chave, então nada seria reaproveitado. tags permitem derrubar itens pelo webhook.
+ */
+const memoryCache = new Map<string, { expiresAt: number; tags: string[]; value: Promise<unknown> }>();
+
+export function invalidateIngramCache(tags: string[]) {
+  const wanted = new Set(tags);
+  let removed = 0;
+  for (const [key, entry] of memoryCache) {
+    if (entry.tags.some((tag) => wanted.has(tag))) {
+      memoryCache.delete(key);
+      removed += 1;
+    }
+  }
+  return removed;
+}
+
+function cached<T>(key: string, seconds: number, tags: string[], load: () => Promise<T>): Promise<T> {
+  const now = Date.now();
+  const hit = memoryCache.get(key);
+  if (hit && hit.expiresAt > now) return hit.value as Promise<T>;
+  if (memoryCache.size > 2000) for (const [entryKey, entry] of memoryCache) if (entry.expiresAt <= now || memoryCache.size > 1500) memoryCache.delete(entryKey);
+  const value = load();
+  memoryCache.set(key, { expiresAt: now + seconds * 1000, tags, value });
+  value.catch(() => memoryCache.delete(key));
+  return value;
+}
+
+async function ingramFetch<T>(config: IngramConfig, path: string, init: RequestInit & { revalidate?: number; tags?: string[] } = {}): Promise<T> {
+  const { revalidate, tags = [], ...rest } = init;
+  if (revalidate) return cached(`${rest.method ?? "GET"} ${path} ${typeof rest.body === "string" ? rest.body : ""}`, revalidate, tags, () => ingramFetch<T>(config, path, rest));
   const token = await getAccessToken(config);
-  const { revalidate, ...rest } = init;
   const response = await fetch(`${config.baseUrl}${path}`, {
     ...rest,
     headers: {
@@ -121,7 +204,7 @@ async function ingramFetch<T>(config: IngramConfig, path: string, init: RequestI
       ...rest.headers,
     },
     signal: AbortSignal.timeout(15_000),
-    ...(revalidate ? { next: { revalidate } } : { cache: "no-store" as const }),
+    cache: "no-store",
   });
   if (response.status === 401) cachedToken = undefined;
   if (!response.ok) throw new IngramError(`A Ingram respondeu ${response.status} em ${path.split("?")[0]}`, response.status, await errorDetail(response));
@@ -129,24 +212,45 @@ async function ingramFetch<T>(config: IngramConfig, path: string, init: RequestI
   return (await response.json()) as T;
 }
 
-export function searchIngramCatalog(config: IngramConfig, keyword: string, pageNumber: number, pageSize: number, extra: Record<string, string> = {}) {
-  const params = new URLSearchParams({ pageNumber: String(pageNumber), pageSize: String(pageSize), ...extra });
+/** extra: filtros da busca, como category e vendor. */
+export function searchIngramCatalog(config: IngramConfig, keyword: string, pageNumber: number, pageSize: number, extra: Record<string, string> = {}, revalidate = 600) {
+  const params = new URLSearchParams({ pageNumber: String(pageNumber), pageSize: String(pageSize) });
+  for (const [name, value] of Object.entries(extra)) if (value) params.set(name, value);
   if (keyword) params.set("keyword", keyword);
-  return ingramFetch<IngramSearchResponse>(config, `/resellers/v6/catalog?${params}`, { method: "GET", revalidate: 600 });
+  return ingramFetch<IngramSearchResponse>(config, `/resellers/v6/catalog?${params}`, { method: "GET", revalidate });
 }
 
+/** Etiqueta de cache do preço/estoque de um item, invalidada pelo aviso de estoque da Ingram (webhook). */
+export const stockTag = (ingramPartNumber: string) => `pna:${ingramPartNumber.toUpperCase()}`;
+
 /** shipToState: UF de entrega. A Ingram Brasil calcula o preço conforme o estado (atributo shiptostatebrazil). */
-export async function getIngramPriceAndAvailability(config: IngramConfig, partNumbers: string[], shipToState?: string) {
+export async function getIngramPriceAndAvailability(config: IngramConfig, partNumbers: string[], shipToState?: string, options: { discounts?: boolean; cacheSeconds?: number } = {}) {
   if (!partNumbers.length) return [];
   const params = new URLSearchParams({ includeAvailability: "true", includePricing: "true", includeProductAttributes: "false" });
+  const skus = partNumbers.slice(0, 50);
   const result = await ingramFetch<IngramPriceAvailability[]>(config, `/resellers/v6/catalog/priceandavailability?${params}`, {
     method: "POST",
-    body: JSON.stringify({ products: partNumbers.slice(0, 50).map((ingramPartNumber) => ({
+    // Cache curto; o aviso de estoque da Ingram derruba o cache do item na hora (ver /api/loja/webhooks/ingram).
+    ...(options.cacheSeconds ? { revalidate: options.cacheSeconds, tags: ["pna", ...skus.map(stockTag)] } : {}),
+    body: JSON.stringify({
+      ...(options.discounts ? { showAvailableDiscounts: true } : {}),
+      products: skus.map((ingramPartNumber) => ({
       ingramPartNumber,
       ...(shipToState ? { additionalAttributes: [{ attributeName: "shiptostatebrazil", attributeValue: shipToState }] } : {}),
     })) }),
   });
   return Array.isArray(result) ? result : [];
+}
+
+/** Cotações ativas da Ingram (inclui preços especiais negociados com o fabricante). */
+export async function searchIngramQuotes(config: IngramConfig, pageNumber = 1) {
+  const params = new URLSearchParams({ pageNumber: String(pageNumber), pageSize: "50" });
+  const result = await ingramFetch<{ recordsFound?: number; quotes?: IngramQuoteSummary[] }>(config, `/resellers/v6/quotes/search?${params}`, { method: "GET" });
+  return { total: Number(result.recordsFound ?? result.quotes?.length ?? 0), quotes: result.quotes ?? [] };
+}
+
+export function getIngramQuote(config: IngramConfig, quoteNumber: string) {
+  return ingramFetch<IngramQuoteDetail>(config, `/resellers/v6/quotes/${encodeURIComponent(quoteNumber)}`, { method: "GET" });
 }
 
 /** Diagnóstico passo a passo da conexão, usado por /api/loja/status. Não expõe credenciais. */
@@ -167,6 +271,7 @@ export async function diagnoseIngram() {
   cachedToken = undefined;
   if (!(await run("token", async () => { await getAccessToken(config); return undefined; }))) return { ...summary, steps };
   let sku: string | undefined;
+  let sample: IngramCatalogItem | undefined;
   const variants: [string, string, Record<string, string>][] = [
     ["catalogo_notebook", "notebook", {}],
     ["catalogo_sem_filtro", "", {}],
@@ -174,6 +279,7 @@ export async function diagnoseIngram() {
   for (const [step, keyword, extra] of variants) {
     await run(step, async () => {
       const result = await searchIngramCatalog(config, keyword, 1, 5, extra);
+      sample ??= result.catalog?.find((item) => item.ingramPartNumber && item.category && item.vendorName);
       sku ??= result.catalog?.find((item) => item.ingramPartNumber)?.ingramPartNumber;
       return `${result.recordsFound ?? 0} resultados; exemplo: ${result.catalog?.[0]?.description?.slice(0, 60) ?? "-"}`;
     });
@@ -184,5 +290,25 @@ export async function diagnoseIngram() {
       return entry ? `moeda ${entry.pricing?.currencyCode ?? "?"}, custo ${entry.pricing?.customerPrice ?? "?"}, disponível ${entry.availability?.available ?? "?"}` : "sem retorno";
     });
   }
+  if (sample) {
+    await run("filtro_categoria", async () => `${sample!.category}: ${(await searchIngramCatalog(config, "", 1, 5, { category: sample!.category! }, 0)).recordsFound ?? 0} resultados`);
+    await run("filtro_fabricante", async () => `${sample!.vendorName}: ${(await searchIngramCatalog(config, "", 1, 5, { vendor: sample!.vendorName! }, 0)).recordsFound ?? 0} resultados`);
+    await run("campos_catalogo", async () => JSON.stringify({ authorizedToPurchase: sample!.authorizedToPurchase, endUserRequired: sample!.endUserRequired, replacementSku: sample!.replacementSku, hasDiscounts: sample!.hasDiscounts }));
+  }
+  if (sku) await run("armazens", async () => {
+    const [entry] = await getIngramPriceAndAvailability(config, [sku!], "PR");
+    return JSON.stringify({ acceptBackOrder: entry?.acceptBackOrder, endUserInfoRequired: entry?.endUserInfoRequired, retail: entry?.pricing?.retailPrice, warehouses: entry?.availability?.availabilityByWarehouse?.slice(0, 6) });
+  });
+  await run("descontos", async () => {
+    const result = await searchIngramCatalog(config, "", 1, 20, { hasDiscounts: "true" }, 0);
+    const skus = (result.catalog ?? []).map((item) => item.ingramPartNumber!).filter(Boolean);
+    const entries = await getIngramPriceAndAvailability(config, skus, "PR", { discounts: true });
+    const withDiscount = entries.filter((entry) => entry.discounts?.some((discount) => discount.quantityDiscounts?.length || discount.specialPricing?.length)).slice(0, 3);
+    return `${result.recordsFound ?? 0} itens com desconto; exemplos: ${JSON.stringify(withDiscount.map((entry) => ({ sku: entry.ingramPartNumber, custo: entry.pricing?.customerPrice, descontos: entry.discounts })))}`.slice(0, 1500);
+  });
+  await run("cotacoes_ingram", async () => {
+    const result = await searchIngramQuotes(config);
+    return `${result.total} cotações ativas`;
+  });
   return { ...summary, steps };
 }
