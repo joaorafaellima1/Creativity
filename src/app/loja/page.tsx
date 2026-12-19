@@ -5,6 +5,7 @@ import { ArrowLeft, ArrowRight, BadgeCheck, Building2, Cloud, Headset, Info, Sea
 import { CommercialCta } from "@/components/marketing/CommercialCta";
 import { CartBar } from "@/components/store/CartBar";
 import { CartLink } from "@/components/store/CartLink";
+import { CatalogFilters } from "@/components/store/CatalogFilters";
 import { iconForCategory } from "@/components/store/CategoryIcon";
 import { ProductCard } from "@/components/store/ProductCard";
 import { StateSelect } from "@/components/store/StateSelect";
@@ -13,6 +14,8 @@ import { defaultStoreQuery, storeShortcuts } from "@/data/store";
 import { createMetadata } from "@/lib/seo";
 import { getCatalog } from "@/lib/store/catalog";
 import { getCloudConfig } from "@/lib/store/cloud";
+import { getCatalogFacets, mergeFacet } from "@/lib/store/facets";
+import { prettyBrand, prettyName } from "@/lib/store/text.mjs";
 import { normalizeState, stateCookie } from "@/lib/store/cnpj.mjs";
 
 export const dynamic = "force-dynamic";
@@ -23,7 +26,7 @@ export const metadata: Metadata = createMetadata({
   path: "/loja",
 });
 
-type Props = { searchParams: Promise<{ q?: string | string[]; pagina?: string | string[] }> };
+type Props = { searchParams: Promise<{ q?: string | string[]; pagina?: string | string[]; categoria?: string | string[]; fabricante?: string | string[] }> };
 
 const first = (value?: string | string[]) => (Array.isArray(value) ? value[0] : value) ?? "";
 
@@ -40,8 +43,16 @@ export default async function StorePage({ searchParams }: Props) {
   const query = typed || defaultStoreQuery;
   const page = Math.max(1, Math.min(200, Number.parseInt(first(params.pagina), 10) || 1));
   const shipToState = normalizeState((await cookies()).get(stateCookie)?.value);
-  const catalog = await getCatalog(query, page, shipToState);
-  const pageHref = (target: number) => `/loja?${new URLSearchParams({ ...(typed ? { q: typed } : {}), pagina: String(target) })}`;
+  const category = first(params.categoria).trim().slice(0, 80) || undefined;
+  const vendor = first(params.fabricante).trim().slice(0, 80) || undefined;
+  const [catalog, facets] = await Promise.all([getCatalog(query, page, shipToState, { category, vendor }), getCatalogFacets()]);
+  const pageHref = (target: number) => `/loja?${new URLSearchParams({ ...(typed ? { q: typed } : {}), ...(category ? { categoria: category } : {}), ...(vendor ? { fabricante: vendor } : {}), pagina: String(target) })}`;
+  const categoryOptions = mergeFacet(facets.categories, catalog.pageFacets.categories, category).map((value) => ({ value, label: prettyName(value) }));
+  // Nomes diferentes na Ingram podem virar a mesma marca (ex.: "DELL" e "DELL INC"): mostra uma vez só.
+  const vendorOptions = mergeFacet(facets.vendors, catalog.pageFacets.vendors, vendor)
+    .map((value) => ({ value, label: prettyBrand(value) }))
+    .filter((option, index, all) => option.value === vendor || all.findIndex((other) => other.label === option.label) === index);
+  const heading = [query && `“${query}”`, category && prettyName(category), vendor && prettyBrand(vendor)].filter(Boolean).join(" · ");
 
   return (
     <>
@@ -104,7 +115,7 @@ export default async function StorePage({ searchParams }: Props) {
                 <ul className="flex w-max gap-2 sm:w-auto sm:flex-wrap">
                   {storeShortcuts.map((shortcut) => {
                     const Icon = iconForCategory(shortcut.label);
-                    const active = query === shortcut.query;
+                    const active = query === shortcut.query && !category && !vendor;
                     return (
                       <li key={shortcut.label}>
                         <Link
@@ -130,6 +141,10 @@ export default async function StorePage({ searchParams }: Props) {
                 </Link>
               )}
 
+              {catalog.mode === "live" && (categoryOptions.length > 0 || vendorOptions.length > 0) && (
+                <CatalogFilters categories={categoryOptions} category={category} query={typed} vendor={vendor} vendors={vendorOptions} />
+              )}
+
               {catalog.mode === "demo" && (
                 <p className="mt-6 flex items-start gap-2 rounded-md bg-amber-50 px-4 py-3 text-sm leading-6 text-amber-900">
                   <Info aria-hidden className="mt-0.5 shrink-0" size={17} /> Catálogo de demonstração com produtos e preços ilustrativos. Configure as credenciais da Ingram para exibir o catálogo real.
@@ -138,13 +153,13 @@ export default async function StorePage({ searchParams }: Props) {
               {catalog.error && <p className="mt-6 rounded-md bg-red-50 px-4 py-3 text-sm text-red-900" role="alert">{catalog.error}</p>}
 
               <div className="mt-6 flex flex-wrap items-baseline justify-between gap-2">
-                <h2 className="text-xl font-semibold text-ink">{query ? `Resultados para “${query}”` : "Produtos em estoque"}</h2>
+                <h2 className="text-xl font-semibold text-ink">{heading ? `Resultados para ${heading}` : "Produtos em estoque"}</h2>
                 <p className="text-sm text-neutral-700">Não achou o que precisa? <Link className="font-semibold text-blue-700 underline" href="/contato">Peça uma cotação</Link></p>
               </div>
 
               {!catalog.error && !catalog.products.length && (
                 <div className="mt-6 rounded-xl border border-dashed border-line bg-white p-8 text-center">
-                  <p className="font-semibold text-ink">Nenhum produto com estoque{query ? ` para “${query}”` : ""} nesta página.</p>
+                  <p className="font-semibold text-ink">Nenhum produto com estoque{heading ? ` para ${heading}` : ""} nesta página.</p>
                   <p className="mt-2 text-sm text-neutral-700">Tente outro termo, veja a próxima página ou peça uma cotação para a nossa equipe.</p>
                 </div>
               )}

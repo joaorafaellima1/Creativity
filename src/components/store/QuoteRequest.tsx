@@ -17,6 +17,29 @@ const inputClass = "mt-2 min-h-12 w-full rounded-md border border-neutral-400 bg
 
 type Feedback = { text: string; kind: "success" | "error" | "whatsapp"; whatsapp?: string };
 
+/** Registra o orçamento no painel da Creativity e devolve o número. Se falhar, o envio segue sem número. */
+async function registerQuote(data: FormData, items: CartItem[], channel: string) {
+  try {
+    const field = (key: string) => String(data.get(key) ?? "").trim();
+    const response = await fetch("/api/loja/orcamentos", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        channel,
+        customer: { name: field("name"), company: field("company"), cnpj: field("cnpj"), email: field("email"), phone: field("phone"), city: field("city"), notes: field("notes") },
+        endUser: field("endUserCompany") ? { company: field("endUserCompany"), cnpj: field("endUserCnpj"), contact: field("endUserContact"), email: field("endUserEmail") } : undefined,
+        items: items.map((item) => ({ sku: item.sku, name: item.name, quantity: item.quantity, price: item.price, state: item.state })),
+      }),
+      signal: AbortSignal.timeout(8000),
+    });
+    if (!response.ok) return undefined;
+    const body = (await response.json()) as { number?: string };
+    return body.number;
+  } catch {
+    return undefined;
+  }
+}
+
 function describeItems(items: CartItem[]) {
   const lines = items.map((item) => `- ${item.quantity}x ${item.name} (cód. ${item.sku})${item.price !== null ? ` — ${priceBRL(item.price)} cada` : " — sob consulta"}`);
   const total = cartTotal(items);
@@ -32,6 +55,8 @@ export function QuoteRequest() {
   const hasConsult = items.some((item) => item.price === null);
   const states = [...new Set(items.map((item) => item.state).filter(Boolean))];
   const [cnpj, setCnpj] = useState("");
+  const [endUserCnpj, setEndUserCnpj] = useState("");
+  const needsEndUser = items.some((item) => item.endUserRequired);
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -44,30 +69,41 @@ export function QuoteRequest() {
       form.querySelector<HTMLInputElement>("input[name=cnpj]")?.focus();
       return;
     }
+    if (needsEndUser && data.get("endUserCnpj") && !isValidCnpj(data.get("endUserCnpj"))) {
+      setFeedback({ kind: "error", text: "O CNPJ do usuário final não é válido." });
+      form.querySelector<HTMLInputElement>("input[name=endUserCnpj]")?.focus();
+      return;
+    }
+    const submitter = (event.nativeEvent as SubmitEvent).submitter as HTMLButtonElement | null;
+    pending.current = true;
+    setSending(true);
+    const number = await registerQuote(data, items, endpoint ? "formulario" : submitter?.value === "email" ? "email" : "whatsapp");
+    pending.current = false;
+    setSending(false);
 
     const customer = [
       ["Nome", "name"], ["Empresa", "company"], ["CNPJ", "cnpj"], ["E-mail", "email"],
       ["Telefone", "phone"], ["Cidade/UF", "city"], ["Observações", "notes"],
+      ["Usuário final", "endUserCompany"], ["CNPJ do usuário final", "endUserCnpj"], ["Contato do usuário final", "endUserContact"], ["E-mail do usuário final", "endUserEmail"],
     ].flatMap(([label, key]) => {
       const value = String(data.get(key) ?? "").trim();
       return value ? [`${label}: ${value}`] : [];
     });
-    const lines = ["Pedido de orçamento pela loja", states.length ? `Preços consultados para entrega em: ${states.join(", ")}` : "", "", ...describeItems(items), "", ...customer].filter((line, index) => line || index > 1);
+    const lines = [number ? `Pedido de orçamento pela loja nº ${number}` : "Pedido de orçamento pela loja", states.length ? `Preços consultados para entrega em: ${states.join(", ")}` : "", "", ...describeItems(items), "", ...customer].filter((line, index) => line || index > 1);
     const whatsapp = createWhatsappUrl(lines.join("\n"));
     const analytics = { value: total || undefined, currency: "BRL", items: items.length };
-    const submitter = (event.nativeEvent as SubmitEvent).submitter as HTMLButtonElement | null;
 
     if (!endpoint && submitter?.value === "email") {
-      const subject = `Orçamento pela loja: ${String(data.get("company") ?? "").trim() || "nova solicitação"}`;
+      const subject = `Orçamento${number ? ` ${number}` : ""} pela loja: ${String(data.get("company") ?? "").trim() || "nova solicitação"}`;
       window.location.assign(`mailto:${company.email}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(lines.join("\n"))}`);
-      setFeedback({ kind: "success", text: `Seu programa de e-mail foi aberto com o orçamento preenchido. Se ele não abrir, escreva para ${company.email}.` });
+      setFeedback({ kind: "success", text: `${number ? `Orçamento nº ${number}. ` : ""}Seu programa de e-mail foi aberto com o orçamento preenchido. Se ele não abrir, escreva para ${company.email}.` });
       trackEvent("quote_request_email", analytics);
       return;
     }
 
     if (!endpoint) {
       window.open(whatsapp, "_blank", "noopener,noreferrer");
-      setFeedback({ kind: "whatsapp", text: "Orçamento preparado. Revise e envie pelo WhatsApp.", whatsapp });
+      setFeedback({ kind: "whatsapp", text: `${number ? `Orçamento nº ${number} preparado.` : "Orçamento preparado."} Revise e envie pelo WhatsApp.`, whatsapp });
       trackEvent("quote_request_whatsapp", analytics);
       return;
     }
@@ -80,7 +116,7 @@ export function QuoteRequest() {
     try {
       const response = await fetch(endpoint, { method: "POST", body: data, headers: { Accept: "application/json" }, signal: AbortSignal.timeout(12000) });
       if (!response.ok) throw new Error("Falha de envio");
-      setFeedback({ kind: "success", text: "Pedido de orçamento enviado. A Creativity confirma valores, frete e prazo pelo e-mail informado." });
+      setFeedback({ kind: "success", text: `${number ? `Orçamento nº ${number} enviado.` : "Pedido de orçamento enviado."} A Creativity confirma valores, frete e prazo pelo e-mail informado.` });
       trackEvent("quote_request_submit", analytics);
       form.reset();
       setCnpj("");
@@ -143,6 +179,18 @@ export function QuoteRequest() {
           <Field label="Cidade/UF de entrega" required><input className={inputClass} name="city" autoComplete="address-level2" maxLength={80} required /></Field>
           <Field label="Observações"><textarea className={`${inputClass} min-h-24 resize-y`} name="notes" rows={3} maxLength={600} /></Field>
         </div>
+        {needsEndUser && (
+          <fieldset className="mt-6 rounded-md border border-blue-200 bg-blue-50/50 p-4">
+            <legend className="px-1 text-sm font-semibold text-ink">Usuário final</legend>
+            <p className="text-sm leading-6 text-neutral-700">Alguns itens exigem os dados da empresa que vai usar o produto (licenças e garantias). Preencha se for diferente da sua empresa.</p>
+            <div className="mt-4 grid gap-4">
+              <Field label="Empresa"><input className={inputClass} name="endUserCompany" maxLength={120} /></Field>
+              <Field label="CNPJ"><input className={inputClass} name="endUserCnpj" inputMode="numeric" maxLength={18} onChange={(event) => setEndUserCnpj(formatCnpj(event.target.value))} placeholder="00.000.000/0000-00" value={endUserCnpj} /></Field>
+              <Field label="Contato"><input className={inputClass} name="endUserContact" maxLength={100} /></Field>
+              <Field label="E-mail"><input className={inputClass} name="endUserEmail" type="email" maxLength={254} /></Field>
+            </div>
+          </fieldset>
+        )}
         <div hidden><label>Site<input name="website" tabIndex={-1} autoComplete="off" /></label></div>
         <div className="mt-5 flex items-start gap-3">
           <input className="mt-1 size-5 shrink-0 accent-blue-700" id="quote-consent" type="checkbox" name="consent" value="aceito" required />
@@ -158,8 +206,8 @@ export function QuoteRequest() {
           </button>
         ) : (
           <div className="mt-6 flex flex-wrap gap-3">
-            <button className="site-button cursor-pointer" name="channel" type="submit" value="email">Enviar por e-mail <Mail aria-hidden size={17} /></button>
-            <button className="site-button site-button-outline-dark cursor-pointer" name="channel" type="submit" value="whatsapp">Enviar pelo WhatsApp <MessageCircle aria-hidden size={17} /></button>
+            <button className="site-button cursor-pointer disabled:cursor-wait disabled:opacity-70" disabled={sending} name="channel" type="submit" value="email">Enviar por e-mail <Mail aria-hidden size={17} /></button>
+            <button className="site-button site-button-outline-dark cursor-pointer disabled:cursor-wait disabled:opacity-70" disabled={sending} name="channel" type="submit" value="whatsapp">Enviar pelo WhatsApp <MessageCircle aria-hidden size={17} /></button>
           </div>
         )}
         <div aria-live="polite">

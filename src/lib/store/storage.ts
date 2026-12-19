@@ -1,0 +1,139 @@
+import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
+import { homedir } from "node:os";
+import path from "node:path";
+
+/**
+ * Armazenamento simples em arquivos JSON, fora da pasta do app, para sobreviver aos deploys.
+ * STORE_DATA_DIR define a pasta; o padrão é ~/creativity-loja-dados no servidor.
+ */
+export function dataDir() {
+  return process.env.STORE_DATA_DIR?.trim() || path.join(homedir(), "creativity-loja-dados");
+}
+
+const queues = new Map<string, Promise<unknown>>();
+
+async function readJson<T>(file: string, fallback: T): Promise<T> {
+  try {
+    return JSON.parse(await readFile(path.join(dataDir(), file), "utf8")) as T;
+  } catch {
+    return fallback;
+  }
+}
+
+/** Lê, altera e grava um arquivo em fila, para dois pedidos ao mesmo tempo não se sobrescreverem. */
+function update<T, R>(file: string, fallback: T, change: (current: T) => { next: T; result: R }): Promise<R> {
+  const run = (queues.get(file) ?? Promise.resolve()).catch(() => undefined).then(async () => {
+    const current = await readJson(file, fallback);
+    const { next, result } = change(current);
+    await mkdir(dataDir(), { recursive: true });
+    const target = path.join(dataDir(), file);
+    const temp = `${target}.${process.pid}.tmp`;
+    await writeFile(temp, JSON.stringify(next, null, 1), "utf8");
+    await rename(temp, target);
+    return result;
+  });
+  queues.set(file, run);
+  return run;
+}
+
+export type QuoteStatus = "novo" | "em_andamento" | "fechado" | "perdido";
+export const quoteStatusLabel: Record<QuoteStatus, string> = { novo: "Novo", em_andamento: "Em andamento", fechado: "Fechado", perdido: "Perdido" };
+
+export type QuoteLine = {
+  sku: string;
+  name: string;
+  quantity: number;
+  /** Preço que o cliente viu no site. */
+  shownPrice: number | null;
+  /** Preço de venda e custo recalculados no servidor no momento do pedido. */
+  price: number | null;
+  cost: number | null;
+  inStock?: boolean;
+};
+
+export type QuoteRecord = {
+  id: string;
+  number: string;
+  createdAt: string;
+  status: QuoteStatus;
+  channel: string;
+  state?: string;
+  customer: { name: string; company: string; cnpj: string; email: string; phone?: string; city?: string; notes?: string };
+  endUser?: { company: string; cnpj?: string; contact?: string; email?: string };
+  lines: QuoteLine[];
+  internalNote?: string;
+};
+
+export function quoteTotals(quote: QuoteRecord) {
+  const sale = quote.lines.reduce((sum, line) => sum + (line.price ?? 0) * line.quantity, 0);
+  const cost = quote.lines.reduce((sum, line) => sum + (line.cost ?? 0) * line.quantity, 0);
+  const priced = quote.lines.every((line) => line.cost !== null && line.price !== null);
+  return { sale, cost, margin: priced && cost > 0 ? sale - cost : null };
+}
+
+const QUOTES = "orcamentos.json";
+
+export async function listQuotes() {
+  return (await readJson<QuoteRecord[]>(QUOTES, [])).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+}
+
+export async function getQuote(id: string) {
+  return (await readJson<QuoteRecord[]>(QUOTES, [])).find((quote) => quote.id === id);
+}
+
+/** Número no formato CR-AAAAMMDD-001, sequencial por dia. */
+export function addQuote(input: Omit<QuoteRecord, "id" | "number" | "createdAt" | "status">) {
+  return update(QUOTES, [] as QuoteRecord[], (quotes) => {
+    const now = new Date();
+    const day = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(now).replaceAll("-", "");
+    const sameDay = quotes.filter((quote) => quote.number.startsWith(`CR-${day}-`)).length;
+    const record: QuoteRecord = { ...input, id: crypto.randomUUID(), number: `CR-${day}-${String(sameDay + 1).padStart(3, "0")}`, createdAt: now.toISOString(), status: "novo" };
+    return { next: [...quotes, record].slice(-5000), result: record };
+  });
+}
+
+export function updateQuote(id: string, change: Partial<Pick<QuoteRecord, "status" | "internalNote">>) {
+  return update(QUOTES, [] as QuoteRecord[], (quotes) => ({ next: quotes.map((quote) => (quote.id === id ? { ...quote, ...change } : quote)), result: undefined }));
+}
+
+export type ProposalLine = { sku: string; vendorPartNumber?: string; name: string; brand?: string; quantity: number; cost: number; price: number };
+
+export type ProposalRecord = {
+  /** Código aleatório usado no link público da proposta. */
+  id: string;
+  createdAt: string;
+  ingramQuoteNumber: string;
+  title: string;
+  customerName?: string;
+  validUntil?: string;
+  lines: ProposalLine[];
+  accepted?: string;
+};
+
+const PROPOSALS = "propostas.json";
+
+export async function listProposals() {
+  return (await readJson<ProposalRecord[]>(PROPOSALS, [])).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+}
+
+export async function getProposal(id: string) {
+  return (await readJson<ProposalRecord[]>(PROPOSALS, [])).find((proposal) => proposal.id === id);
+}
+
+export function addProposal(input: Omit<ProposalRecord, "id" | "createdAt">) {
+  return update(PROPOSALS, [] as ProposalRecord[], (proposals) => {
+    const record: ProposalRecord = { ...input, id: crypto.randomUUID().replaceAll("-", ""), createdAt: new Date().toISOString() };
+    return { next: [...proposals, record].slice(-2000), result: record };
+  });
+}
+
+export type IngramEvent = { receivedAt: string; topic: string; eventId?: string; summary: string };
+const EVENTS = "eventos-ingram.json";
+
+export async function listEvents() {
+  return (await readJson<IngramEvent[]>(EVENTS, [])).slice(-200).reverse();
+}
+
+export function addEvents(events: IngramEvent[]) {
+  return update(EVENTS, [] as IngramEvent[], (current) => ({ next: [...current, ...events].slice(-1000), result: undefined }));
+}

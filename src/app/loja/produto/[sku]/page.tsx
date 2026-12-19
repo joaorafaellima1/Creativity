@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { cookies } from "next/headers";
-import { ArrowLeft, ArrowRight, Package } from "lucide-react";
+import { ArrowLeft, ArrowRight, CalendarClock, Info, Package, Replace, Warehouse } from "lucide-react";
 import { AddToQuoteButton } from "@/components/store/AddToQuoteButton";
 import { CartBar } from "@/components/store/CartBar";
 import { CartLink } from "@/components/store/CartLink";
@@ -44,6 +44,7 @@ export default async function ProductPage({ params }: Props) {
   }
   if (!product) notFound();
 
+  const formatDate = (iso: string) => new Date(`${iso}T12:00:00`).toLocaleDateString("pt-BR");
   const images = product.content?.images.length ? product.content.images : product.image ? [product.image] : [];
 
   return (
@@ -78,17 +79,62 @@ export default async function ProductPage({ params }: Props) {
             {product.description && product.description !== product.name && <p className="mt-3 leading-7 text-neutral-700">{product.description}</p>}
 
             <div className="mt-6 rounded-lg border border-line bg-white p-5">
-              <div className="flex flex-wrap items-center justify-between gap-4">
-                <p className="text-3xl font-semibold text-ink">{product.price !== null ? priceBRL(product.price) : "Sob consulta"}</p>
-                <StateSelect value={shipToState} />
-              </div>
-              <p className={`mt-2 text-sm ${product.stock.status === "disponivel" ? "text-emerald-700" : "text-neutral-700"}`}>
-                {product.stock.label}{product.quantity ? ` · ${product.quantity} unidades disponíveis no distribuidor` : ""}
-              </p>
-              <AddToQuoteButton product={{ sku: product.sku, name: product.name, brand: product.brand, price: product.price, state: shipToState }} />
-              <div className="mt-3"><CartLink /></div>
-              <p className="mt-4 text-xs leading-5 text-neutral-700">Venda exclusiva para empresas com CNPJ, faturada e entregue direto pelo distribuidor. Preço para entrega em {shipToState}, sujeito a confirmação de estoque, frete e impostos.</p>
+              {product.discontinued ? (
+                <div>
+                  <p className="text-xl font-semibold text-ink">Produto indisponível para venda</p>
+                  <p className="mt-2 text-sm leading-6 text-neutral-700">O fabricante tirou este item de linha ou ele não está liberado para venda no momento.</p>
+                  {product.replacementSku && (
+                    <Link className="site-button mt-4" href={`/loja/produto/${encodeURIComponent(product.replacementSku)}`}>
+                      <Replace aria-hidden size={17} /> Ver o substituto indicado
+                    </Link>
+                  )}
+                  <Link className="site-text-link mt-4" href="/contato">Pedir uma alternativa à Creativity <ArrowRight aria-hidden size={16} /></Link>
+                </div>
+              ) : (
+                <>
+                  <div className="flex flex-wrap items-center justify-between gap-4">
+                    <div>
+                      {product.listPrice && <p className="text-sm text-neutral-600">Preço sugerido pelo fabricante: <s>{priceBRL(product.listPrice)}</s></p>}
+                      <p className="text-3xl font-semibold text-ink">{product.price !== null ? priceBRL(product.price) : "Sob consulta"}</p>
+                    </div>
+                    <StateSelect value={shipToState} />
+                  </div>
+                  <p className={`mt-2 text-sm ${product.stock.status === "disponivel" ? "text-emerald-700" : "text-neutral-700"}`}>
+                    {product.stock.label}{product.quantity ? ` · ${product.quantity} unidades disponíveis no distribuidor` : ""}
+                  </p>
+                  {product.stock.status !== "disponivel" && (product.eta || product.acceptBackOrder) && (
+                    <p className="mt-2 flex items-start gap-2 rounded-md bg-amber-50 px-3 py-2 text-sm text-amber-900">
+                      <CalendarClock aria-hidden className="mt-0.5 shrink-0" size={16} />
+                      {product.eta ? `Previsão de reposição no distribuidor: ${formatDate(product.eta)}. Você já pode incluir no orçamento.` : "Disponível sob encomenda. O prazo é confirmado no orçamento."}
+                    </p>
+                  )}
+                  {product.endUserRequired && (
+                    <p className="mt-2 flex items-start gap-2 rounded-md bg-blue-50 px-3 py-2 text-sm text-blue-900">
+                      <Info aria-hidden className="mt-0.5 shrink-0" size={16} />
+                      O fabricante exige os dados da empresa que vai usar o produto. Vamos pedir essas informações no orçamento.
+                    </p>
+                  )}
+                  <AddToQuoteButton product={{ sku: product.sku, name: product.name, brand: product.brand, price: product.price, state: shipToState, endUserRequired: product.endUserRequired }} />
+                  <div className="mt-3"><CartLink /></div>
+                  <p className="mt-4 text-xs leading-5 text-neutral-700">Venda exclusiva para empresas com CNPJ, faturada e entregue direto pelo distribuidor. Preço para entrega em {shipToState}, sujeito a confirmação de estoque, frete e impostos.</p>
+                </>
+              )}
             </div>
+
+            {product.warehouses.length > 0 && (
+              <div className="mt-6 rounded-lg border border-line bg-white p-5">
+                <h2 className="flex items-center gap-2 font-semibold text-ink"><Warehouse aria-hidden size={18} /> Estoque por centro de distribuição</h2>
+                <ul className="mt-3 divide-y divide-line text-sm">
+                  {product.warehouses.slice(0, 8).map((entry) => (
+                    <li className="flex justify-between gap-4 py-2" key={entry.location}>
+                      <span className="text-neutral-700">{entry.location}</span>
+                      <span className="font-semibold text-ink">{entry.quantity > 0 ? `${entry.quantity} un.` : entry.eta ? `Previsão ${formatDate(entry.eta)}` : "-"}</span>
+                    </li>
+                  ))}
+                </ul>
+                <p className="mt-2 text-xs text-neutral-600">O prazo de entrega depende do centro que atende o seu estado e é confirmado no orçamento.</p>
+              </div>
+            )}
 
             {product.content?.summary && (
               <div className="mt-8">
