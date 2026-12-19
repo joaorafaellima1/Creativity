@@ -3,6 +3,7 @@ import { getProductContent, getProductImage, type ProductContent } from "@/lib/s
 import { getIngramConfig, getIngramPriceAndAvailability, IngramError, searchIngramCatalog, type IngramCatalogItem, type IngramPriceAvailability } from "@/lib/store/ingram";
 import { prettyBrand, prettyName } from "@/lib/store/text.mjs";
 import { categoryMargins } from "@/data/store-margins";
+import { getManualImages } from "@/lib/store/storage";
 import { earliestEta, markupFor, parseMarkup, purchasable, salePrice, stockLabel, warehouseStock } from "@/lib/store/pricing.mjs";
 
 export type StoreProduct = {
@@ -58,7 +59,11 @@ export async function getCatalog(query: string, page: number, shipToState: strin
   const mode = getStoreMode();
   const base = { mode, query, filters, pageFacets: { categories: [] as string[], vendors: [] as string[] }, page, totalPages: 1, total: 0, products: [] as StoreProduct[] };
   if (mode === "off") return base;
-  if (mode === "demo") return { ...base, ...demoCatalog(query, page) };
+  if (mode === "demo") {
+    const demo = demoCatalog(query, page);
+    const manual = await getManualImages();
+    return { ...base, ...demo, products: demo.products.map((product) => ({ ...product, image: manual[product.sku.toUpperCase()]?.src ?? product.image })) };
+  }
 
   const config = getIngramConfig()!;
   try {
@@ -89,9 +94,10 @@ export async function getCatalog(query: string, page: number, shipToState: strin
       });
     // Só mostra o que tem estoque na Ingram agora; o restante continua disponível por cotação no contato.
     const inStock = allProducts.filter(({ product }) => product.stock.status === "disponivel");
+    const manual = await getManualImages();
     const products = await Promise.all(inStock.map(async ({ product, item }) => ({
       ...product,
-      image: await getProductImage({ gtin: item.upcCode, brand: item.vendorName ? prettyBrand(item.vendorName) : undefined, code: item.vendorPartNumber }),
+      image: manual[product.sku.toUpperCase()]?.src ?? await getProductImage({ gtin: item.upcCode, brand: item.vendorName ? prettyBrand(item.vendorName) : undefined, code: item.vendorPartNumber }),
     })));
     const total = Number(search.recordsFound ?? allProducts.length);
     return { ...base, pageFacets, products, total, totalPages: Math.max(1, Math.ceil(total / PAGE_SIZE)) };
@@ -143,10 +149,12 @@ export async function getProduct(sku: string, shipToState: string): Promise<Prod
     const search = await searchIngramCatalog(config, sku, 1, 10);
     const item = search.catalog?.find((entry) => entry.ingramPartNumber?.toUpperCase() === sku.toUpperCase());
     if (!item) return null;
-    const [[pna], content] = await Promise.all([
+    const [[pna], content, manual] = await Promise.all([
       getIngramPriceAndAvailability(config, [item.ingramPartNumber!], shipToState, { cacheSeconds: 120 }),
       getProductContent({ gtin: item.upcCode, brand: item.vendorName ? prettyBrand(item.vendorName) : undefined, code: item.vendorPartNumber }),
+      getManualImages(),
     ]);
+    const manualImage = manual[item.ingramPartNumber!.toUpperCase()]?.src;
     const price = purchasable(item, pna) ? priceFor(item, pna) : null;
     const retail = pna?.pricing?.retailPrice;
     return {
@@ -155,7 +163,7 @@ export async function getProduct(sku: string, shipToState: string): Promise<Prod
       name: prettyName(item.description || item.vendorPartNumber || item.ingramPartNumber!),
       brand: item.vendorName ? prettyBrand(item.vendorName) : undefined,
       category: prettyName(item.subCategory || item.category),
-      image: content?.images[0] ?? null,
+      image: manualImage ?? content?.images[0] ?? null,
       price,
       stock: stockLabel(pna?.availability),
       endUserRequired: isTrue(item.endUserRequired) || pna?.endUserInfoRequired === true,
@@ -181,7 +189,7 @@ export async function getProduct(sku: string, shipToState: string): Promise<Prod
         pna?.returnableProduct === false && { label: "Devolução", value: "Produto não retornável" },
         item.newProduct === "True" && { label: "Lançamento", value: "Produto novo no catálogo" },
       ].filter((fact): fact is { label: string; value: string } => Boolean(fact)),
-      content,
+      content: manualImage ? { images: [manualImage, ...(content?.images ?? [])], summary: content?.summary, specs: content?.specs ?? [] } : content,
     };
   } catch (error) {
     console.error("[loja] produto", error instanceof IngramError ? `${error.status} ${error.message} ${error.detail}` : error);
