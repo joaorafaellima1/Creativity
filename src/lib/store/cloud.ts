@@ -129,7 +129,15 @@ export async function diagnoseCloud() {
   const started = Date.now();
   try {
     const page = await cloudFetch<{ data?: CloudApiProduct[]; pagination?: { total?: number } }>(config, "products?offset=0&limit=3", 90_000);
-    return { ...summary, token: true, attempts, seconds: Math.round((Date.now() - started) / 1000), products: page.pagination?.total ?? page.data?.length ?? 0, example: page.data?.[0] ? { name: page.data[0].name, serviceName: page.data[0].serviceName, prices: page.data[0].prices, billingPeriod: page.data[0].billingPeriod } : null };
+    const sample = (await Promise.all([0, 100, 200].map((offset) => cloudFetch<{ data?: CloudApiProduct[] }>(config, `products?offset=${offset}&limit=100`, 90_000)))).flatMap((entry) => entry.data ?? []);
+    const count = (values: string[]) => Object.entries(values.reduce<Record<string, number>>((acc, value) => ({ ...acc, [value]: (acc[value] ?? 0) + 1 }), {})).sort((a, b) => b[1] - a[1]).slice(0, 15);
+    const microsoft = sample.find((item) => /microsoft 365|office 365/i.test(item.name ?? ""));
+    const stats = {
+      currencies: count(sample.flatMap((item) => (item.prices ?? []).map((price) => `${price.currency}/${price.type}`))),
+      services: count(sample.map((item) => item.serviceName ?? "?")),
+      microsoftExample: microsoft ? { name: microsoft.name, mpn: microsoft.mpn, prices: microsoft.prices, billingPeriod: microsoft.billingPeriod } : null,
+    };
+    return { ...summary, token: true, attempts, stats, seconds: Math.round((Date.now() - started) / 1000), products: page.pagination?.total ?? page.data?.length ?? 0, example: page.data?.[0] ? { name: page.data[0].name, serviceName: page.data[0].serviceName, prices: page.data[0].prices, billingPeriod: page.data[0].billingPeriod } : null };
   } catch (error) {
     return { ...summary, token: true, products: false, seconds: Math.round((Date.now() - started) / 1000), detail: error instanceof CloudError ? `${error.status} ${error.detail || error.message}` : String(error).slice(0, 200) };
   }
