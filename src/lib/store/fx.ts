@@ -23,22 +23,43 @@ async function fetchPtax(): Promise<{ ptax: number; date: string } | null> {
   const url = "https://olinda.bcb.gov.br/olinda/servico/PTAX/versao/v1/odata/CotacaoDolarPeriodo(dataInicial=@dataInicial,dataFinalCotacao=@dataFinalCotacao)"
     + `?@dataInicial='${mmddyyyy(start)}'&@dataFinalCotacao='${mmddyyyy(end)}'&$format=json&$select=cotacaoVenda,dataHoraCotacao`;
   const response = await fetch(url, { cache: "no-store", signal: AbortSignal.timeout(10_000), headers: { Accept: "application/json" } });
-  if (!response.ok) return null;
+  if (!response.ok) throw new Error(`Olinda ${response.status}`);
   const body = (await response.json()) as { value?: { cotacaoVenda?: number; dataHoraCotacao?: string }[] };
   const latest = (body.value ?? []).filter((entry) => typeof entry.cotacaoVenda === "number" && entry.cotacaoVenda > 0).sort((a, b) => String(b.dataHoraCotacao).localeCompare(String(a.dataHoraCotacao)))[0];
   return latest ? { ptax: latest.cotacaoVenda!, date: String(latest.dataHoraCotacao).slice(0, 10) } : null;
 }
 
+/** Reserva: série 1 do SGS do Banco Central (dólar, venda, PTAX), com data dd/mm/aaaa. */
+async function fetchSgs(): Promise<{ ptax: number; date: string } | null> {
+  const response = await fetch("https://api.bcb.gov.br/dados/serie/bcdata.sgs.1/dados/ultimos/1?formato=json", { cache: "no-store", signal: AbortSignal.timeout(10_000), headers: { Accept: "application/json" } });
+  if (!response.ok) throw new Error(`SGS ${response.status}`);
+  const [latest] = (await response.json()) as { data?: string; valor?: string }[];
+  const ptax = Number(latest?.valor);
+  const [day, month, year] = String(latest?.data ?? "").split("/");
+  return ptax > 0 ? { ptax, date: year ? `${year}-${month}-${day}` : "" } : null;
+}
+
+export let lastFxError = "";
+
 export function getUsdRate(): Promise<UsdRate | null> {
   if (cache && Date.now() - cache.at < CACHE_MS) return cache.value;
   const value = (async (): Promise<UsdRate | null> => {
     const withSpread = (base: number) => Math.round(base * (1 + spread() / 100) * 10_000) / 10_000;
-    try {
-      const ptax = await fetchPtax();
-      if (ptax) return { rate: withSpread(ptax.ptax), ptax: ptax.ptax, date: ptax.date, source: "ptax" };
-    } catch (error) {
-      console.error("[loja] PTAX", error);
+    const errors: string[] = [];
+    for (const [name, load] of [["olinda", fetchPtax], ["sgs", fetchSgs]] as const) {
+      try {
+        const ptax = await load();
+        if (ptax) {
+          lastFxError = errors.join("; ");
+          return { rate: withSpread(ptax.ptax), ptax: ptax.ptax, date: ptax.date, source: "ptax" };
+        }
+        errors.push(`${name}: sem cotação`);
+      } catch (error) {
+        errors.push(`${name}: ${String((error as Error)?.cause ?? error).slice(0, 120)}`);
+      }
     }
+    lastFxError = errors.join("; ");
+    console.error("[loja] PTAX", lastFxError);
     const reserve = Number(String(process.env.STORE_USD_BRL ?? "").replace(",", "."));
     return reserve > 0 ? { rate: withSpread(reserve), ptax: reserve, date: "", source: "reserva" } : null;
   })();
