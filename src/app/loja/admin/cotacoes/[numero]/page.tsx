@@ -2,6 +2,7 @@ import Link from "next/link";
 import { ArrowLeft, Link2 } from "lucide-react";
 import { company } from "@/config/company";
 import { priceBRL } from "@/lib/format";
+import { isAdmin } from "@/lib/store/admin";
 import { saleFromCost } from "@/lib/store/catalog";
 import { getIngramConfig, getIngramQuote, IngramError } from "@/lib/store/ingram";
 import { prettyName } from "@/lib/store/text.mjs";
@@ -12,6 +13,7 @@ export const dynamic = "force-dynamic";
 type Props = { params: Promise<{ numero: string }>; searchParams: Promise<{ proposta?: string }> };
 
 export default async function IngramQuotePage({ params, searchParams }: Props) {
+  if (!(await isAdmin())) return null;
   const number = decodeURIComponent((await params).numero).slice(0, 40);
   const created = (await searchParams).proposta;
   const config = getIngramConfig();

@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { priceBRL } from "@/lib/format";
+import { isAdmin } from "@/lib/store/admin";
 import { getIngramConfig, IngramError, searchIngramQuotes, type IngramQuoteSummary } from "@/lib/store/ingram";
 import { listProposals } from "@/lib/store/storage";
 
@@ -8,6 +9,7 @@ export const dynamic = "force-dynamic";
 const day = (value?: string) => (value ? new Date(value).toLocaleDateString("pt-BR", { timeZone: "UTC" }) : "-");
 
 export default async function IngramQuotesPage() {
+  if (!(await isAdmin())) return null;
   const config = getIngramConfig();
   let quotes: IngramQuoteSummary[] = [];
   let error: string | undefined;

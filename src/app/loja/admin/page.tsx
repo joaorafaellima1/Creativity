@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { priceBRL } from "@/lib/format";
+import { isAdmin } from "@/lib/store/admin";
 import { listQuotes, quoteStatusLabel, quoteTotals } from "@/lib/store/storage";
 
 export const dynamic = "force-dynamic";
@@ -7,6 +8,7 @@ export const dynamic = "force-dynamic";
 const dateTime = (iso: string) => new Date(iso).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo", dateStyle: "short", timeStyle: "short" });
 
 export default async function AdminQuotesPage() {
+  if (!(await isAdmin())) return null;
   const quotes = await listQuotes();
   const open = quotes.filter((quote) => quote.status === "novo" || quote.status === "em_andamento");
   const closed = quotes.filter((quote) => quote.status === "fechado");
