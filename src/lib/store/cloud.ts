@@ -92,18 +92,36 @@ async function cloudFetch<T>(config: CloudConfig, path: string, timeoutMs = 60_0
 }
 
 const PAGE = 100;
-const MAX_PRODUCTS = 3000;
+const MAX_PRODUCTS = 10_000;
+const CACHE_MS = 6 * 3600_000;
 
-/** Catálogo de nuvem delegado à Creativity. A API não tem busca: lê tudo (com cache de 1 hora) e filtra aqui. */
-export async function listCloudProducts(config: CloudConfig) {
-  const products: CloudApiProduct[] = [];
-  for (let offset = 0; offset < MAX_PRODUCTS; offset += PAGE) {
-    const page = await cloudFetch<{ data?: CloudApiProduct[]; pagination?: { total?: number } }>(config, `products?offset=${offset}&limit=${PAGE}`);
-    products.push(...(page.data ?? []));
-    const total = page.pagination?.total ?? 0;
-    if (!page.data?.length || offset + PAGE >= total) break;
+let catalogCache: { at: number; value: Promise<CloudApiProduct[]> } | undefined;
+
+async function loadAllProducts(config: CloudConfig) {
+  const first = await cloudFetch<{ data?: CloudApiProduct[]; pagination?: { total?: number } }>(config, `products?offset=0&limit=${PAGE}`);
+  const total = Math.min(MAX_PRODUCTS, first.pagination?.total ?? first.data?.length ?? 0);
+  const offsets = Array.from({ length: Math.max(0, Math.ceil(total / PAGE) - 1) }, (_, index) => (index + 1) * PAGE);
+  const products = [...(first.data ?? [])];
+  // Até 6 páginas ao mesmo tempo, para não sobrecarregar a API.
+  for (let index = 0; index < offsets.length; index += 6) {
+    const pages = await Promise.all(offsets.slice(index, index + 6).map((offset) => cloudFetch<{ data?: CloudApiProduct[] }>(config, `products?offset=${offset}&limit=${PAGE}`)));
+    for (const page of pages) products.push(...(page.data ?? []));
   }
   return products;
+}
+
+/**
+ * Catálogo de nuvem liberado para a Creativity. A API não tem busca: o site lê tudo, guarda em memória
+ * por 6 horas e filtra aqui. Depois desse prazo, continua mostrando a lista antiga enquanto atualiza.
+ */
+export function listCloudProducts(config: CloudConfig): Promise<CloudApiProduct[]> {
+  const now = Date.now();
+  if (catalogCache && now - catalogCache.at < CACHE_MS) return catalogCache.value;
+  const previous = catalogCache;
+  const value = loadAllProducts(config);
+  catalogCache = { at: now, value };
+  value.catch(() => { catalogCache = previous && previous.value !== value ? previous : undefined; });
+  return previous ? previous.value.then((old) => (old.length ? old : value), () => value) : value;
 }
 
 export async function diagnoseCloud() {
