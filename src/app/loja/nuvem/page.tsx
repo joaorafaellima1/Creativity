@@ -7,7 +7,7 @@ import { CartLink } from "@/components/store/CartLink";
 import { Breadcrumbs } from "@/components/ui/Breadcrumbs";
 import { priceBRL } from "@/lib/format";
 import { createMetadata } from "@/lib/seo";
-import { getCloudCatalog } from "@/lib/store/cloud-catalog";
+import { getCloudCatalog, serviceLabel } from "@/lib/store/cloud-catalog";
 
 export const dynamic = "force-dynamic";
 
@@ -77,7 +77,7 @@ export default async function CloudStorePage({ searchParams }: Props) {
                       return (
                         <li key={name || "todos"}>
                           <Link aria-current={active ? "page" : undefined} className={`flex items-center gap-2 whitespace-nowrap rounded-full border px-4 py-2 text-sm font-semibold transition ${active ? "border-blue-700 bg-blue-700 text-white" : "border-line bg-white text-ink hover:border-blue-700 hover:text-blue-700"}`} href={href({ servico: name, pagina: "" })}>
-                            <Cloud aria-hidden size={16} /> {name || "Todos"}
+                            <Cloud aria-hidden size={16} /> {name ? serviceLabel(name) : "Todos"}
                           </Link>
                         </li>
                       );
@@ -89,7 +89,7 @@ export default async function CloudStorePage({ searchParams }: Props) {
               {catalog.error && <p className="mt-6 rounded-md bg-red-50 px-4 py-3 text-sm text-red-900" role="alert">{catalog.error}</p>}
 
               <div className="mt-6 flex flex-wrap items-baseline justify-between gap-2">
-                <h2 className="text-xl font-semibold text-ink">{query ? `Resultados para “${query}”` : service || "Todas as assinaturas"}</h2>
+                <h2 className="text-xl font-semibold text-ink">{query ? `Resultados para “${query}”` : service ? serviceLabel(service) : "Todas as assinaturas"}</h2>
                 <p className="text-sm text-neutral-700">{catalog.total} {catalog.total === 1 ? "assinatura" : "assinaturas"}</p>
               </div>
 
@@ -100,16 +100,22 @@ export default async function CloudStorePage({ searchParams }: Props) {
                 </div>
               )}
 
+              {catalog.usd && (
+                <p className="mt-2 text-xs text-neutral-600">
+                  Preços convertidos do dólar pela cotação PTAX de venda do Banco Central{catalog.usd.date ? ` de ${new Date(`${catalog.usd.date}T12:00:00`).toLocaleDateString("pt-BR")}` : ""} (US$ 1 = R$ {catalog.usd.rate.toLocaleString("pt-BR", { minimumFractionDigits: 4 })}). O valor final segue o câmbio do faturamento.
+                </p>
+              )}
+
               <ul className="mt-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
                 {catalog.products.map((product) => (
                   <li className="flex flex-col rounded-xl border border-line bg-white p-5 transition hover:border-blue-300 hover:shadow-lg hover:shadow-blue-900/5" key={product.sku}>
-                    <p className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-blue-700"><Cloud aria-hidden size={15} /> {product.service}</p>
+                    <p className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-blue-700"><Cloud aria-hidden size={15} /> {serviceLabel(product.service)}</p>
                     <h3 className="mt-2 line-clamp-3 font-semibold leading-6 text-ink">{product.name}</h3>
                     <p className="mt-1 text-xs text-neutral-600">Cód. {product.mpn}{product.minimumQuantity && product.minimumQuantity > 1 ? ` · mínimo ${product.minimumQuantity} licenças` : ""}</p>
                     <div className="mt-auto pt-4">
                       <p className="text-2xl font-semibold tracking-tight text-ink">{product.price !== null ? priceBRL(product.price) : "Sob consulta"}</p>
                       {product.price !== null && <p className="text-xs text-neutral-600">por licença, {product.period}</p>}
-                      <AddToQuoteButton product={{ sku: product.sku, name: `${product.name} (${product.period})`, brand: product.service, price: product.price }} />
+                      <AddToQuoteButton product={{ sku: product.sku, name: `${product.name} (${product.period})`, brand: serviceLabel(product.service), price: product.price }} />
                     </div>
                   </li>
                 ))}
