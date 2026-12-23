@@ -73,7 +73,7 @@ async function getToken(config: CloudConfig) {
   return cachedToken.value;
 }
 
-async function cloudFetch<T>(config: CloudConfig, path: string): Promise<T> {
+async function cloudFetch<T>(config: CloudConfig, path: string, timeoutMs = 60_000): Promise<T> {
   const token = await getToken(config);
   const response = await fetch(new URL(path, config.baseUrl), {
     headers: {
@@ -83,7 +83,8 @@ async function cloudFetch<T>(config: CloudConfig, path: string): Promise<T> {
       ...(config.clientId ? { "X-Client-Id": config.clientId } : {}),
     },
     next: { revalidate: 3600 },
-    signal: AbortSignal.timeout(15_000),
+    // A lista de produtos da Ingram Cloud pode levar dezenas de segundos na primeira consulta.
+    signal: AbortSignal.timeout(timeoutMs),
   });
   if (response.status === 401) cachedToken = undefined;
   if (!response.ok) throw new CloudError(`A Ingram Cloud respondeu ${response.status} em ${path.split("?")[0]}`, response.status, await detail(response));
@@ -125,10 +126,11 @@ export async function diagnoseCloud() {
   }
   if (!working) return { ...summary, token: false, attempts };
   if (working !== config.marketplace) return { ...summary, token: false, attempts, hint: `Use INGRAM_CLOUD_MARKETPLACE=${working}` };
+  const started = Date.now();
   try {
-    const page = await cloudFetch<{ data?: CloudApiProduct[]; pagination?: { total?: number } }>(config, "products?offset=0&limit=3");
-    return { ...summary, token: true, attempts, products: page.pagination?.total ?? page.data?.length ?? 0, example: page.data?.[0] ? { name: page.data[0].name, serviceName: page.data[0].serviceName, prices: page.data[0].prices, billingPeriod: page.data[0].billingPeriod } : null };
+    const page = await cloudFetch<{ data?: CloudApiProduct[]; pagination?: { total?: number } }>(config, "products?offset=0&limit=3", 90_000);
+    return { ...summary, token: true, attempts, seconds: Math.round((Date.now() - started) / 1000), products: page.pagination?.total ?? page.data?.length ?? 0, example: page.data?.[0] ? { name: page.data[0].name, serviceName: page.data[0].serviceName, prices: page.data[0].prices, billingPeriod: page.data[0].billingPeriod } : null };
   } catch (error) {
-    return { ...summary, token: true, products: false, detail: error instanceof CloudError ? `${error.status} ${error.detail || error.message}` : String(error).slice(0, 200) };
+    return { ...summary, token: true, products: false, seconds: Math.round((Date.now() - started) / 1000), detail: error instanceof CloudError ? `${error.status} ${error.detail || error.message}` : String(error).slice(0, 200) };
   }
 }
