@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { cookies } from "next/headers";
-import { ArrowLeft, ArrowRight, BadgeCheck, Building2, Headset, Info, Search, Truck } from "lucide-react";
+import { ArrowLeft, ArrowRight, BadgeCheck, Building2, Cloud, Headset, Info, Search, Truck } from "lucide-react";
 import { CommercialCta } from "@/components/marketing/CommercialCta";
 import { CartBar } from "@/components/store/CartBar";
 import { CartLink } from "@/components/store/CartLink";
@@ -13,6 +13,7 @@ import { Breadcrumbs } from "@/components/ui/Breadcrumbs";
 import { defaultStoreQuery, storeShortcuts } from "@/data/store";
 import { createMetadata } from "@/lib/seo";
 import { getCatalog } from "@/lib/store/catalog";
+import { getCloudConfig } from "@/lib/store/cloud";
 import { getCatalogFacets, mergeFacet } from "@/lib/store/facets";
 import { prettyBrand, prettyName } from "@/lib/store/text.mjs";
 import { normalizeState, stateCookie } from "@/lib/store/cnpj.mjs";
@@ -129,6 +130,16 @@ export default async function StorePage({ searchParams }: Props) {
                   })}
                 </ul>
               </nav>
+
+              {getCloudConfig() && (
+                <Link className="mt-5 flex items-center justify-between gap-4 rounded-xl border border-blue-200 bg-gradient-to-r from-blue-50 to-white px-5 py-4 transition hover:border-blue-700" href="/loja/nuvem">
+                  <span className="flex items-center gap-3">
+                    <span className="grid size-10 shrink-0 place-items-center rounded-full bg-blue-700 text-white"><Cloud aria-hidden size={19} /></span>
+                    <span><strong className="block text-ink">Assinaturas de nuvem</strong><span className="text-sm text-neutral-700">Microsoft 365, Azure e outras, com preço por licença</span></span>
+                  </span>
+                  <ArrowRight aria-hidden className="shrink-0 text-blue-700" size={20} />
+                </Link>
+              )}
 
               {catalog.mode === "live" && (categoryOptions.length > 0 || vendorOptions.length > 0) && (
                 <CatalogFilters categories={categoryOptions} category={category} query={typed} vendor={vendor} vendors={vendorOptions} />

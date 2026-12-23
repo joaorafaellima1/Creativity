@@ -1,3 +1,5 @@
+import { diagnoseCloud } from "@/lib/store/cloud";
+import { getUsdRate, lastFxError } from "@/lib/store/fx";
 import { diagnoseIngram } from "@/lib/store/ingram";
 
 export const dynamic = "force-dynamic";
@@ -10,6 +12,6 @@ export async function GET(request: Request) {
   const expected = process.env.STORE_STATUS_TOKEN?.trim();
   const token = new URL(request.url).searchParams.get("token");
   if (!expected || token !== expected) return new Response("Not found", { status: 404 });
-  const result = await diagnoseIngram();
-  return Response.json(result, { headers: { "Cache-Control": "no-store", "X-Robots-Tag": "noindex" } });
+  const [ingram, cloud, usd] = await Promise.all([diagnoseIngram(), diagnoseCloud(), getUsdRate()]);
+  return Response.json({ ...ingram, cloud, usd, usdError: lastFxError || undefined }, { headers: { "Cache-Control": "no-store", "X-Robots-Tag": "noindex" } });
 }
