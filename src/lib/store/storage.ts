@@ -1,4 +1,4 @@
-import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
+import { mkdir, readFile, rename, unlink, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import path from "node:path";
 
@@ -136,4 +136,40 @@ export async function listEvents() {
 
 export function addEvents(events: IngramEvent[]) {
   return update(EVENTS, [] as IngramEvent[], (current) => ({ next: [...current, ...events].slice(-1000), result: undefined }));
+}
+
+/** Fotos definidas no painel, por código Ingram. Têm prioridade sobre o Icecat. */
+export type ManualImage = { src: string; kind: "upload" | "link"; updatedAt: string };
+const IMAGES = "fotos.json";
+let imagesCache: { at: number; value: Promise<Record<string, ManualImage>> } | undefined;
+
+export function getManualImages() {
+  if (!imagesCache || Date.now() - imagesCache.at > 60_000) imagesCache = { at: Date.now(), value: readJson<Record<string, ManualImage>>(IMAGES, {}) };
+  return imagesCache.value;
+}
+
+export const imageDir = () => path.join(dataDir(), "fotos");
+
+export async function saveUploadedImage(sku: string, bytes: Buffer, extension: "jpg" | "png" | "webp") {
+  await mkdir(imageDir(), { recursive: true });
+  const file = `${sku.toUpperCase().replace(/[^A-Z0-9-]/g, "_")}-${Date.now().toString(36)}.${extension}`;
+  await writeFile(path.join(imageDir(), file), bytes);
+  return setManualImage(sku, { src: `/api/loja/fotos/${file}`, kind: "upload" });
+}
+
+export function setManualImage(sku: string, image: Omit<ManualImage, "updatedAt"> | null) {
+  imagesCache = undefined;
+  return update(IMAGES, {} as Record<string, ManualImage>, (current) => {
+    const key = sku.toUpperCase();
+    const previous = current[key];
+    const next = { ...current };
+    if (image) next[key] = { ...image, updatedAt: new Date().toISOString() };
+    else delete next[key];
+    // Apaga o arquivo antigo quando a foto enviada é trocada ou removida.
+    if (previous?.kind === "upload" && previous.src !== image?.src) {
+      const old = previous.src.split("/").pop();
+      if (old) unlink(path.join(imageDir(), old)).catch(() => undefined);
+    }
+    return { next, result: next[key] };
+  }).finally(() => { imagesCache = undefined; });
 }
