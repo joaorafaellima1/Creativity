@@ -71,6 +71,9 @@ test("loja aplica margem, respeita o MAP e esconde o custo", async () => {
   assert.equal(salePrice({}, 20), null);
   assert.equal(parseMarkup("15,5"), 15.5);
   assert.equal(parseMarkup("abc"), 20);
+  assert.equal(parseMarkup(undefined), 20);
+  assert.equal(parseMarkup(" "), 20);
+  assert.equal(parseMarkup("0"), 0);
   assert.equal(stockLabel({ available: true, totalAvailability: 50 }).status, "disponivel");
   assert.equal(stockLabel({ available: false, totalAvailability: 0 }).status, "consulta");
   const page = read("src/app/loja/(catalogo)/page.tsx");
