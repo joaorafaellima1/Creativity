@@ -73,7 +73,7 @@ test("loja aplica margem, respeita o MAP e esconde o custo", async () => {
   assert.equal(parseMarkup("abc"), 20);
   assert.equal(stockLabel({ available: true, totalAvailability: 50 }).status, "disponivel");
   assert.equal(stockLabel({ available: false, totalAvailability: 0 }).status, "consulta");
-  const page = read("src/app/loja/page.tsx");
+  const page = read("src/app/loja/(catalogo)/page.tsx");
   assert.doesNotMatch(page, /customerPrice/);
   assert.doesNotMatch(read("src/components/store/QuoteRequest.tsx"), /INGRAM_/);
   assert.match(read("src/lib/store/ingram.ts"), /process\.env\.INGRAM_CLIENT_SECRET/);
@@ -117,4 +117,43 @@ test("loja: item vendável, previsão de reposição e estoque por centro de dis
     { location: "Curitiba PR", quantityAvailable: 12 },
     { location: "Vazio", quantityAvailable: 0 },
   ]).map((entry) => entry.location), ["Curitiba PR", "Itapevi SP"]);
+});
+
+test("cache da loja sobrevive ao desligamento do servidor e atualiza em segundo plano", async () => {
+  const { mkdtemp, rm } = await import("node:fs/promises");
+  const { tmpdir } = await import("node:os");
+  const { createDiskCache } = await import("../src/lib/store/disk-cache.mjs");
+  const dir = await mkdtemp(`${tmpdir()}/loja-cache-`);
+  const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+  try {
+    let calls = 0;
+    const load = async () => { calls += 1; return { calls }; };
+    const options = { freshMs: 60_000, staleMs: 120_000, load };
+    const cache = createDiskCache({ dir: () => dir });
+    // Pedidos simultâneos fazem uma consulta só.
+    assert.deepEqual(await Promise.all([cache.get("a", options), cache.get("a", options)]), [{ calls: 1 }, { calls: 1 }]);
+    // Um processo novo (memória vazia) lê do disco.
+    const restarted = createDiskCache({ dir: () => dir });
+    assert.deepEqual(await restarted.get("a", options), { calls: 1 });
+    // Vencido, mas ainda aproveitável: devolve o antigo e atualiza.
+    await wait(5);
+    assert.deepEqual(await restarted.get("a", { ...options, freshMs: 1 }), { calls: 1 });
+    await wait(50);
+    assert.deepEqual(await restarted.get("a", options), { calls: 2 });
+    // Passou do prazo: espera o valor novo.
+    await wait(5);
+    assert.deepEqual(await restarted.get("a", { ...options, freshMs: 1, staleMs: 1 }), { calls: 3 });
+    // Erro e resultado vazio não são guardados.
+    await assert.rejects(cache.get("b", { ...options, load: async () => { throw new Error("fora do ar"); } }));
+    await cache.get("b", { ...options, load: async () => [], keep: (value) => value.length > 0 });
+    assert.deepEqual(await cache.get("b", options), { calls: 4 });
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test("preço e estoque da loja não ficam em disco", () => {
+  const ingram = read("src/lib/store/ingram.ts");
+  assert.equal(ingram.match(/catalogStore\.get/g).length, 1);
+  assert.match(ingram, /catalogStore\.get\(`busca /);
 });

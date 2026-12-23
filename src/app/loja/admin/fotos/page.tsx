@@ -16,7 +16,8 @@ export default async function AdminPhotosPage({ searchParams }: Props) {
   const page = Math.max(1, Math.min(200, Number.parseInt(params.pagina ?? "", 10) || 1));
   const showAll = params.todas === "1";
   const [catalog, manual] = await Promise.all([getCatalog(query, page, normalizeState((await cookies()).get(stateCookie)?.value)), getManualImages()]);
-  const products = showAll ? catalog.products : catalog.products.filter((product) => !product.image);
+  const withPhotos = await Promise.all(catalog.products.map(async (product) => ({ ...product, image: product.image ?? (await product.photo) })));
+  const products = showAll ? withPhotos : withPhotos.filter((product) => !product.image);
   const href = (changes: Record<string, string>) => `/loja/admin/fotos?${new URLSearchParams({ ...(query ? { q: query } : {}), ...(showAll ? { todas: "1" } : {}), pagina: String(page), ...changes })}`;
 
   return (

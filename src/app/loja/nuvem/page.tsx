@@ -76,7 +76,7 @@ export default async function CloudStorePage({ searchParams }: Props) {
                       const active = service === name;
                       return (
                         <li key={name || "todos"}>
-                          <Link aria-current={active ? "page" : undefined} className={`flex items-center gap-2 whitespace-nowrap rounded-full border px-4 py-2 text-sm font-semibold transition ${active ? "border-blue-700 bg-blue-700 text-white" : "border-line bg-white text-ink hover:border-blue-700 hover:text-blue-700"}`} href={href({ servico: name, pagina: "" })}>
+                          <Link aria-current={active ? "page" : undefined} className={`flex items-center gap-2 whitespace-nowrap rounded-full border px-4 py-2 text-sm font-semibold transition ${active ? "border-blue-700 bg-blue-700 text-white" : "border-line bg-white text-ink hover:border-blue-700 hover:text-blue-700"}`} href={href({ servico: name, pagina: "" })} prefetch={false}>
                             <Cloud aria-hidden size={16} /> {name ? serviceLabel(name) : "Todos"}
                           </Link>
                         </li>
@@ -123,9 +123,9 @@ export default async function CloudStorePage({ searchParams }: Props) {
 
               {catalog.totalPages > 1 && (
                 <nav aria-label="Paginação" className="mt-10 flex items-center justify-between gap-4 rounded-xl border border-line bg-white px-4 py-3">
-                  {page > 1 ? <Link className="site-text-link" href={href({ pagina: String(page - 1) })}><ArrowLeft aria-hidden size={16} /> Anterior</Link> : <span />}
+                  {page > 1 ? <Link className="site-text-link" href={href({ pagina: String(page - 1) })} prefetch={false}><ArrowLeft aria-hidden size={16} /> Anterior</Link> : <span />}
                   <span className="text-sm text-neutral-700">Página {page} de {catalog.totalPages}</span>
-                  {page < catalog.totalPages ? <Link className="site-text-link" href={href({ pagina: String(page + 1) })}>Próxima <ArrowRight aria-hidden size={16} /></Link> : <span />}
+                  {page < catalog.totalPages ? <Link className="site-text-link" href={href({ pagina: String(page + 1) })} prefetch={false}>Próxima <ArrowRight aria-hidden size={16} /></Link> : <span />}
                 </nav>
               )}
 

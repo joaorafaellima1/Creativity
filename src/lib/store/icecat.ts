@@ -1,3 +1,5 @@
+import { HOUR, icecatStore } from "@/lib/store/persistent";
+
 /**
  * Imagens dos produtos pelo Open Icecat (https://icecat.biz), já que a API da Ingram não traz fotos.
  * Precisa de ICECAT_USERNAME (conta gratuita). Sem ele, a loja mostra o ícone da categoria.
@@ -44,14 +46,27 @@ async function fetchIcecat(params: Record<string, string>, content: string): Pro
   if (!username) return null;
   const token = process.env.ICECAT_API_TOKEN?.trim();
   const query = new URLSearchParams({ lang: "PT", shopname: username, content, ...params });
+  const response = await fetch(`https://live.icecat.biz/api?${query}`, {
+    headers: { Accept: "application/json", ...(token ? { "api-token": token } : {}) },
+    cache: "no-store",
+    signal: AbortSignal.timeout(5000),
+  });
+  if (response.ok) return ((await response.json()) as { data?: IcecatData }).data ?? null;
+  // 4xx é "produto não encontrado" ou fora do Open Icecat; limite de uso e falha do servidor não são resposta.
+  if (response.status >= 500 || response.status === 408 || response.status === 429 || response.status === 401) throw new Error(`Icecat ${response.status}`);
+  return null;
+}
+
+type ProductKey = { gtin?: string; brand?: string; code?: string };
+
+/**
+ * Guarda a resposta do Icecat em disco, inclusive quando não há foto. Depois de 1 dia, mostra o que tem e
+ * confere de novo em segundo plano. Falha de rede não é guardada, e a loja segue sem a foto.
+ */
+async function remembered<T>(kind: string, { gtin, brand, code }: ProductKey, load: () => Promise<T | null>): Promise<T | null> {
   try {
-    const response = await fetch(`https://live.icecat.biz/api?${query}`, {
-      headers: { Accept: "application/json", ...(token ? { "api-token": token } : {}) },
-      next: { revalidate: 60 * 60 * 24 * 7 },
-      signal: AbortSignal.timeout(5000),
-    });
-    if (!response.ok) return null;
-    return ((await response.json()) as { data?: IcecatData }).data ?? null;
+    const saved = await icecatStore.get(`${kind} ${gtin ?? ""}|${brand ?? ""}|${code ?? ""}`, { freshMs: 24 * HOUR, staleMs: 30 * 24 * HOUR, load: async () => ({ found: await load() }) });
+    return saved.found;
   } catch {
     return null;
   }
@@ -63,8 +78,12 @@ async function lookup(params: Record<string, string>) {
 }
 
 /** Procura a foto pelo código de barras e, se não achar, pela marca + código do fabricante. */
-export async function getProductImage({ gtin, brand, code }: { gtin?: string; brand?: string; code?: string }) {
+export async function getProductImage(product: ProductKey) {
   if (!process.env.ICECAT_USERNAME?.trim()) return null;
+  return remembered("foto", product, () => findImage(product));
+}
+
+async function findImage({ gtin, brand, code }: ProductKey) {
   const digits = gtin?.replace(/\D/g, "");
   if (digits && digits.length >= 8) {
     const byGtin = await lookup({ GTIN: digits });
@@ -78,8 +97,12 @@ export async function getProductImage({ gtin, brand, code }: { gtin?: string; br
 }
 
 /** Ficha completa do Icecat (fotos, resumo e especificações) para a página do produto. */
-export async function getProductContent({ gtin, brand, code }: { gtin?: string; brand?: string; code?: string }): Promise<ProductContent | null> {
+export async function getProductContent(product: ProductKey): Promise<ProductContent | null> {
   if (!process.env.ICECAT_USERNAME?.trim()) return null;
+  return remembered("ficha", product, () => findContent(product));
+}
+
+async function findContent({ gtin, brand, code }: ProductKey): Promise<ProductContent | null> {
   const content = "image,gallery,generalinfo,featuregroups";
   const attempts: Record<string, string>[] = [];
   const digits = gtin?.replace(/\D/g, "");

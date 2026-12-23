@@ -1,14 +1,14 @@
+import { catalogStore, HOUR } from "@/lib/store/persistent";
+
 /**
  * Cotação do dólar para os preços da nuvem (a Ingram Cloud devolve tudo em USD).
- * Usa o PTAX de venda mais recente do Banco Central (API pública Olinda), guardado por 6 horas.
+ * Usa o PTAX de venda mais recente do Banco Central (API pública Olinda), guardado em disco por 6 horas.
  * STORE_FX_SPREAD_PERCENT (opcional) soma uma folga ao câmbio; STORE_USD_BRL (opcional) é a
  * cotação de reserva, usada só se o Banco Central não responder.
  */
 
-const CACHE_MS = 6 * 3600_000;
 // O Banco Central recusa (403) pedidos sem um User-Agent de navegador.
 const headers = { Accept: "application/json", "User-Agent": "Mozilla/5.0 (compatible; LojaCreativity/1.0)" };
-let cache: { at: number; value: Promise<UsdRate | null> } | undefined;
 
 export type UsdRate = { rate: number; ptax: number; date: string; source: "ptax" | "reserva" };
 
@@ -64,8 +64,7 @@ async function fetchBrasilApi(): Promise<{ ptax: number; date: string } | null> 
 export let lastFxError = "";
 
 export function getUsdRate(): Promise<UsdRate | null> {
-  if (cache && Date.now() - cache.at < CACHE_MS) return cache.value;
-  const value = (async (): Promise<UsdRate | null> => {
+  const load = async (): Promise<UsdRate | null> => {
     const withSpread = (base: number) => Math.round(base * (1 + spread() / 100) * 10_000) / 10_000;
     const errors: string[] = [];
     for (const [name, load] of [["olinda", fetchPtax], ["sgs", fetchSgs], ["brasilapi", fetchBrasilApi]] as const) {
@@ -84,8 +83,7 @@ export function getUsdRate(): Promise<UsdRate | null> {
     console.error("[loja] PTAX", lastFxError);
     const reserve = Number(String(process.env.STORE_USD_BRL ?? "").replace(",", "."));
     return reserve > 0 ? { rate: withSpread(reserve), ptax: reserve, date: "", source: "reserva" } : null;
-  })();
-  cache = { at: Date.now(), value };
-  value.then((result) => { if (!result) cache = undefined; });
-  return value;
+  };
+  // Sem prazo extra: passou de 6 horas, espera a cotação nova. A cotação de reserva não é guardada.
+  return catalogStore.get(`dolar ${spread()}`, { freshMs: 6 * HOUR, load, keep: (result) => result?.source === "ptax" });
 }

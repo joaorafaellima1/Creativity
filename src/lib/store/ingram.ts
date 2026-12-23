@@ -4,6 +4,8 @@
  * Documentação: https://developer.ingrammicro.com/reseller
  */
 
+import { catalogStore, HOUR } from "@/lib/store/persistent";
+
 type IngramConfig = {
   baseUrl: string;
   clientId: string;
@@ -130,8 +132,16 @@ async function requestToken(config: IngramConfig, method: "GET" | "POST") {
   });
 }
 
-async function getAccessToken(config: IngramConfig) {
-  if (cachedToken && cachedToken.expiresAt > Date.now() + 60_000) return cachedToken.value;
+let pendingToken: Promise<string> | undefined;
+
+/** Consultas simultâneas esperam o mesmo pedido de token, em vez de cada uma pedir o seu. */
+function getAccessToken(config: IngramConfig): Promise<string> {
+  if (cachedToken && cachedToken.expiresAt > Date.now() + 60_000) return Promise.resolve(cachedToken.value);
+  pendingToken ??= fetchAccessToken(config).finally(() => { pendingToken = undefined; });
+  return pendingToken;
+}
+
+async function fetchAccessToken(config: IngramConfig) {
   let response = await requestToken(config, "POST");
   if (!response.ok) response = await requestToken(config, "GET");
   if (!response.ok) throw new IngramError(`Falha na autenticação (${response.status})`, response.status, await errorDetail(response));
@@ -212,12 +222,17 @@ async function ingramFetch<T>(config: IngramConfig, path: string, init: RequestI
   return (await response.json()) as T;
 }
 
-/** extra: filtros da busca, como category e vendor. */
+/**
+ * extra: filtros da busca, como category e vendor. O resultado (sem preço nem estoque) fica em disco: vale
+ * por revalidate segundos e, até 24 horas, ainda aparece enquanto a lista nova é buscada. revalidate 0 não usa cache.
+ */
 export function searchIngramCatalog(config: IngramConfig, keyword: string, pageNumber: number, pageSize: number, extra: Record<string, string> = {}, revalidate = 600) {
   const params = new URLSearchParams({ pageNumber: String(pageNumber), pageSize: String(pageSize) });
   for (const [name, value] of Object.entries(extra)) if (value) params.set(name, value);
   if (keyword) params.set("keyword", keyword);
-  return ingramFetch<IngramSearchResponse>(config, `/resellers/v6/catalog?${params}`, { method: "GET", revalidate });
+  const load = () => ingramFetch<IngramSearchResponse>(config, `/resellers/v6/catalog?${params}`, { method: "GET" });
+  if (!revalidate) return load();
+  return catalogStore.get(`busca ${config.baseUrl} ${config.countryCode} ${params}`, { freshMs: revalidate * 1000, staleMs: 24 * HOUR, load, keep: (result) => Boolean(result.catalog?.length) });
 }
 
 /** Etiqueta de cache do preço/estoque de um item, invalidada pelo aviso de estoque da Ingram (webhook). */
@@ -285,7 +300,7 @@ export async function diagnoseIngram() {
   ];
   for (const [step, keyword, extra] of variants) {
     await run(step, async () => {
-      const result = await searchIngramCatalog(config, keyword, 1, 5, extra);
+      const result = await searchIngramCatalog(config, keyword, 1, 5, extra, 0);
       sample ??= result.catalog?.find((item) => item.ingramPartNumber && item.category && item.vendorName);
       sku ??= result.catalog?.find((item) => item.ingramPartNumber)?.ingramPartNumber;
       return `${result.recordsFound ?? 0} resultados; exemplo: ${result.catalog?.[0]?.description?.slice(0, 60) ?? "-"}`;

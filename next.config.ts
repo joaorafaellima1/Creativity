@@ -6,6 +6,10 @@ const nextConfig: NextConfig = {
   experimental: { cpus: 2, serverActions: { bodySizeLimit: "4mb" } },
   async headers() {
     return [{
+      // Logos e imagens fixas: o navegador reaproveita por 7 dias em vez de perguntar a cada página.
+      source: "/:file((?:brand/)?[^/]+\\.(?:png|webp|jpg|svg|ico))",
+      headers: [{ key: "Cache-Control", value: "public, max-age=604800, stale-while-revalidate=2592000" }],
+    }, {
       source: "/:path*",
       headers: [
         { key: "Content-Security-Policy", value: "base-uri 'self'; object-src 'none'; frame-ancestors 'none'; form-action 'self'" },

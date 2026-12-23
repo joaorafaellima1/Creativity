@@ -12,8 +12,10 @@ export type StoreProduct = {
   name: string;
   brand?: string;
   category?: string;
-  /** Foto do Icecat, quando existir. */
+  /** Foto do painel (ou do exemplo), já conhecida. */
   image?: string | null;
+  /** Busca da foto no Icecat, para a lista aparecer sem esperar por ela. */
+  photo?: Promise<string | null>;
   /** Preço de venda já com margem, em BRL. null = sob consulta. */
   price: number | null;
   stock: { status: "disponivel" | "consulta"; label: string };
@@ -95,10 +97,10 @@ export async function getCatalog(query: string, page: number, shipToState: strin
     // Só mostra o que tem estoque na Ingram agora; o restante continua disponível por cotação no contato.
     const inStock = allProducts.filter(({ product }) => product.stock.status === "disponivel");
     const manual = await getManualImages();
-    const products = await Promise.all(inStock.map(async ({ product, item }) => ({
-      ...product,
-      image: manual[product.sku.toUpperCase()]?.src ?? await getProductImage({ gtin: item.upcCode, brand: item.vendorName ? prettyBrand(item.vendorName) : undefined, code: item.vendorPartNumber }),
-    })));
+    const products = inStock.map(({ product, item }) => {
+      const image = manual[product.sku.toUpperCase()]?.src;
+      return image ? { ...product, image } : { ...product, photo: getProductImage({ gtin: item.upcCode, brand: item.vendorName ? prettyBrand(item.vendorName) : undefined, code: item.vendorPartNumber }) };
+    });
     const total = Number(search.recordsFound ?? allProducts.length);
     return { ...base, pageFacets, products, total, totalPages: Math.max(1, Math.ceil(total / PAGE_SIZE)) };
   } catch (error) {
@@ -133,7 +135,8 @@ export type ProductDetail = StoreProduct & {
   /** Preço sugerido pelo fabricante, só quando é maior que o nosso preço. */
   listPrice?: number;
   facts: { label: string; value: string }[];
-  content: ProductContent | null;
+  /** Fotos, resumo e especificações do Icecat. A página mostra preço e estoque sem esperar por elas. */
+  content: Promise<ProductContent | null>;
 };
 
 /** Página do produto: dados da Ingram (busca pelo código), preço/estoque pela UF e ficha do Icecat. */
@@ -142,16 +145,16 @@ export async function getProduct(sku: string, shipToState: string): Promise<Prod
   if (mode === "off") return null;
   if (mode === "demo") {
     const product = demoProducts.find((item) => item.sku === sku);
-    return product ? { ...product, facts: [], content: null, warehouses: [], eta: null, acceptBackOrder: false, discontinued: false } : null;
+    return product ? { ...product, facts: [], content: Promise.resolve(null), warehouses: [], eta: null, acceptBackOrder: false, discontinued: false } : null;
   }
   const config = getIngramConfig()!;
   try {
     const search = await searchIngramCatalog(config, sku, 1, 10);
     const item = search.catalog?.find((entry) => entry.ingramPartNumber?.toUpperCase() === sku.toUpperCase());
     if (!item) return null;
-    const [[pna], content, manual] = await Promise.all([
+    const icecat = getProductContent({ gtin: item.upcCode, brand: item.vendorName ? prettyBrand(item.vendorName) : undefined, code: item.vendorPartNumber });
+    const [[pna], manual] = await Promise.all([
       getIngramPriceAndAvailability(config, [item.ingramPartNumber!], shipToState, { cacheSeconds: 120 }),
-      getProductContent({ gtin: item.upcCode, brand: item.vendorName ? prettyBrand(item.vendorName) : undefined, code: item.vendorPartNumber }),
       getManualImages(),
     ]);
     const manualImage = manual[item.ingramPartNumber!.toUpperCase()]?.src;
@@ -163,7 +166,7 @@ export async function getProduct(sku: string, shipToState: string): Promise<Prod
       name: prettyName(item.description || item.vendorPartNumber || item.ingramPartNumber!),
       brand: item.vendorName ? prettyBrand(item.vendorName) : undefined,
       category: prettyName(item.subCategory || item.category),
-      image: manualImage ?? content?.images[0] ?? null,
+      image: manualImage ?? null,
       price,
       stock: stockLabel(pna?.availability),
       endUserRequired: isTrue(item.endUserRequired) || pna?.endUserInfoRequired === true,
@@ -189,7 +192,7 @@ export async function getProduct(sku: string, shipToState: string): Promise<Prod
         pna?.returnableProduct === false && { label: "Devolução", value: "Produto não retornável" },
         item.newProduct === "True" && { label: "Lançamento", value: "Produto novo no catálogo" },
       ].filter((fact): fact is { label: string; value: string } => Boolean(fact)),
-      content: manualImage ? { images: [manualImage, ...(content?.images ?? [])], summary: content?.summary, specs: content?.specs ?? [] } : content,
+      content: manualImage ? icecat.then((content) => ({ images: [manualImage, ...(content?.images ?? [])], summary: content?.summary, specs: content?.specs ?? [] })) : icecat,
     };
   } catch (error) {
     console.error("[loja] produto", error instanceof IngramError ? `${error.status} ${error.message} ${error.detail}` : error);
