@@ -41,6 +41,25 @@ async function fetchSgs(): Promise<{ ptax: number; date: string } | null> {
   return ptax > 0 ? { ptax, date: year ? `${year}-${month}-${day}` : "" } : null;
 }
 
+/**
+ * Reserva 2: BrasilAPI, que republica os boletins PTAX do Banco Central. Usada porque o Banco Central
+ * recusa conexões de alguns servidores fora do Brasil, como o da hospedagem.
+ */
+async function fetchBrasilApi(): Promise<{ ptax: number; date: string } | null> {
+  for (let back = 0; back < 7; back += 1) {
+    const day = new Date(Date.now() - back * 86_400_000 - 3 * 3600_000).toISOString().slice(0, 10);
+    const response = await fetch(`https://brasilapi.com.br/api/cambio/v1/cotacao/USD/${day}`, { cache: "no-store", signal: AbortSignal.timeout(10_000), headers });
+    if (response.status === 404) continue;
+    if (!response.ok) throw new Error(`BrasilAPI ${response.status}`);
+    const body = (await response.json()) as { cotacoes?: { cotacao_venda?: number; tipo_boletim?: string }[] };
+    const quotes = (body.cotacoes ?? []).filter((quote) => typeof quote.cotacao_venda === "number" && quote.cotacao_venda > 0);
+    // O boletim de fechamento é o PTAX do dia; antes dele, vale o último boletim intermediário.
+    const closing = quotes.find((quote) => quote.tipo_boletim?.toUpperCase().includes("FECHAMENTO")) ?? quotes.at(-1);
+    if (closing) return { ptax: closing.cotacao_venda!, date: day };
+  }
+  return null;
+}
+
 export let lastFxError = "";
 
 export function getUsdRate(): Promise<UsdRate | null> {
@@ -48,7 +67,7 @@ export function getUsdRate(): Promise<UsdRate | null> {
   const value = (async (): Promise<UsdRate | null> => {
     const withSpread = (base: number) => Math.round(base * (1 + spread() / 100) * 10_000) / 10_000;
     const errors: string[] = [];
-    for (const [name, load] of [["olinda", fetchPtax], ["sgs", fetchSgs]] as const) {
+    for (const [name, load] of [["olinda", fetchPtax], ["sgs", fetchSgs], ["brasilapi", fetchBrasilApi]] as const) {
       try {
         const ptax = await load();
         if (ptax) {
