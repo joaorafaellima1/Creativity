@@ -1,25 +1,25 @@
+import { catalogStore, HOUR } from "@/lib/store/persistent";
 import { getIngramConfig, searchIngramCatalog } from "@/lib/store/ingram";
 
 export type CatalogFacets = { categories: string[]; vendors: string[] };
 
 /** Páginas de 100 itens lidas para montar os filtros. A Ingram não tem um endpoint de categorias. */
 const SAMPLE_PAGES = 10;
-const DAY = 86_400;
-
-let cache: { expiresAt: number; value: Promise<CatalogFacets> } | undefined;
+/** Tempo máximo que a página espera pelos filtros. Sem eles, usa os da própria página de resultados. */
+const WAIT_MS = 1500;
+const empty: CatalogFacets = { categories: [], vendors: [] };
 
 /**
  * Categorias e fabricantes mais comuns do catálogo, a partir de uma amostra do catálogo,
- * guardados por 24 horas. Fabricantes ordenados pela quantidade de itens.
+ * guardados em disco por 24 horas (e usados por até 7 dias enquanto atualizam). Fabricantes ordenados pela quantidade de itens.
  */
 export function getCatalogFacets(): Promise<CatalogFacets> {
   const config = getIngramConfig();
-  if (!config) return Promise.resolve({ categories: [], vendors: [] });
-  if (cache && cache.expiresAt > Date.now()) return cache.value;
-  const value = (async () => {
+  if (!config) return Promise.resolve(empty);
+  const load = async () => {
     const categories = new Map<string, number>();
     const vendors = new Map<string, number>();
-    const pages = await Promise.allSettled(Array.from({ length: SAMPLE_PAGES }, (_, index) => searchIngramCatalog(config, "", index + 1, 100, {}, DAY)));
+    const pages = await Promise.allSettled(Array.from({ length: SAMPLE_PAGES }, (_, index) => searchIngramCatalog(config, "", index + 1, 100, {}, 0)));
     for (const page of pages) {
       if (page.status !== "fulfilled") continue;
       for (const item of page.value.catalog ?? []) {
@@ -29,10 +29,9 @@ export function getCatalogFacets(): Promise<CatalogFacets> {
     }
     const byCount = (map: Map<string, number>) => [...map.entries()].sort((a, b) => b[1] - a[1]).map(([name]) => name);
     return { categories: byCount(categories).sort((a, b) => a.localeCompare(b, "pt-BR")), vendors: byCount(vendors).slice(0, 60).sort((a, b) => a.localeCompare(b, "pt-BR")) };
-  })();
-  cache = { expiresAt: Date.now() + DAY * 1000, value };
-  value.then((result) => { if (!result.categories.length) cache = undefined; }, () => { cache = undefined; });
-  return value;
+  };
+  const facets = catalogStore.get(`filtros ${config.baseUrl} ${config.countryCode}`, { freshMs: 24 * HOUR, staleMs: 7 * 24 * HOUR, load, keep: (result) => result.categories.length > 0 }).catch(() => empty);
+  return Promise.race([facets, new Promise<CatalogFacets>((resolve) => setTimeout(() => resolve(empty), WAIT_MS))]);
 }
 
 /** Junta a amostra com o que apareceu na página atual e garante que o filtro escolhido está na lista. */

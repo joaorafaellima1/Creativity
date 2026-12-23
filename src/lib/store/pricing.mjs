@@ -6,7 +6,10 @@
 export const DEFAULT_MARKUP_PERCENT = 20;
 
 export function parseMarkup(value) {
-  const parsed = Number(String(value ?? "").replace(",", "."));
+  const text = String(value ?? "").trim();
+  // Number("") é 0: sem a variável, a margem padrão viraria 0% e a loja mostraria o preço de custo.
+  if (!text) return DEFAULT_MARKUP_PERCENT;
+  const parsed = Number(text.replace(",", "."));
   return Number.isFinite(parsed) && parsed >= 0 && parsed <= 300 ? parsed : DEFAULT_MARKUP_PERCENT;
 }
 

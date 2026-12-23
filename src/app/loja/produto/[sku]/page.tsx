@@ -1,3 +1,4 @@
+import { Suspense } from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -10,7 +11,7 @@ import { StateSelect } from "@/components/store/StateSelect";
 import { Breadcrumbs } from "@/components/ui/Breadcrumbs";
 import { priceBRL } from "@/lib/format";
 import { createMetadata } from "@/lib/seo";
-import { getProduct } from "@/lib/store/catalog";
+import { getProduct, type ProductDetail } from "@/lib/store/catalog";
 import { normalizeState, stateCookie } from "@/lib/store/cnpj.mjs";
 
 export const dynamic = "force-dynamic";
@@ -45,7 +46,6 @@ export default async function ProductPage({ params }: Props) {
   if (!product) notFound();
 
   const formatDate = (iso: string) => new Date(`${iso}T12:00:00`).toLocaleDateString("pt-BR");
-  const images = product.content?.images.length ? product.content.images : product.image ? [product.image] : [];
 
   return (
     <section className="site-band">
@@ -53,24 +53,9 @@ export default async function ProductPage({ params }: Props) {
         <Breadcrumbs items={[{ label: "Loja", href: "/loja" }, { label: product.vendorPartNumber || product.sku }]} />
         <div className="grid gap-10 lg:grid-cols-[1fr_1fr]">
           <div>
-            <div className="grid aspect-square place-items-center overflow-hidden rounded-lg border border-line bg-mist">
-              {images[0] ? (
-                // eslint-disable-next-line @next/next/no-img-element -- imagem externa do Icecat
-                <img alt={product.name} className="size-full object-contain p-6" src={images[0]} />
-              ) : (
-                <Package aria-hidden className="text-blue-700/50" size={96} strokeWidth={1.2} />
-              )}
-            </div>
-            {images.length > 1 && (
-              <ul className="mt-3 grid grid-cols-4 gap-3">
-                {images.slice(1, 8).map((src) => (
-                  <li className="aspect-square overflow-hidden rounded-md border border-line bg-white" key={src}>
-                    {/* eslint-disable-next-line @next/next/no-img-element -- imagem externa do Icecat */}
-                    <img alt="" className="size-full object-contain p-1" loading="lazy" src={src} />
-                  </li>
-                ))}
-              </ul>
-            )}
+            <Suspense fallback={<Gallery images={product.image ? [product.image] : []} name={product.name} />}>
+              <ProductGallery product={product} />
+            </Suspense>
           </div>
 
           <div>
@@ -136,12 +121,7 @@ export default async function ProductPage({ params }: Props) {
               </div>
             )}
 
-            {product.content?.summary && (
-              <div className="mt-8">
-                <h2 className="text-xl font-semibold text-ink">Descrição</h2>
-                <p className="mt-3 whitespace-pre-line leading-7 text-neutral-700">{product.content.summary}</p>
-              </div>
-            )}
+            <Suspense><ProductSummary content={product.content} /></Suspense>
 
             {product.facts.length > 0 && (
               <div className="mt-8">
@@ -159,31 +139,78 @@ export default async function ProductPage({ params }: Props) {
           </div>
         </div>
 
-        {product.content?.specs.length ? (
-          <div className="mt-12">
-            <h2 className="text-2xl font-semibold text-ink">Especificações técnicas</h2>
-            <div className="mt-4 grid gap-6 md:grid-cols-2">
-              {product.content.specs.map((group) => (
-                <div key={group.group}>
-                  <h3 className="font-semibold text-blue-700">{group.group}</h3>
-                  <dl className="mt-2 divide-y divide-line border-y border-line text-sm">
-                    {group.items.map((item) => (
-                      <div className="grid grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)] gap-4 py-2" key={item.name}>
-                        <dt className="text-neutral-700">{item.name}</dt>
-                        <dd className="break-words text-ink">{item.value}</dd>
-                      </div>
-                    ))}
-                  </dl>
-                </div>
-              ))}
-            </div>
-            <p className="mt-4 text-xs text-neutral-600">Especificações fornecidas pelo fabricante via Icecat.</p>
-          </div>
-        ) : null}
+        <Suspense><ProductSpecs content={product.content} /></Suspense>
 
         <Link className="site-text-link mt-12 mb-16" href="/loja">Ver mais produtos <ArrowRight aria-hidden size={16} /></Link>
       </div>
       <CartBar />
     </section>
+  );
+}
+
+function Gallery({ images, name }: { images: string[]; name: string }) {
+  return (
+    <>
+      <div className="grid aspect-square place-items-center overflow-hidden rounded-lg border border-line bg-mist">
+        {images[0] ? (
+          // eslint-disable-next-line @next/next/no-img-element -- imagem externa do Icecat
+          <img alt={name} className="size-full object-contain p-6" fetchPriority="high" src={images[0]} />
+        ) : (
+          <Package aria-hidden className="text-blue-700/50" size={96} strokeWidth={1.2} />
+        )}
+      </div>
+      {images.length > 1 && (
+        <ul className="mt-3 grid grid-cols-4 gap-3">
+          {images.slice(1, 8).map((src) => (
+            <li className="aspect-square overflow-hidden rounded-md border border-line bg-white" key={src}>
+              {/* eslint-disable-next-line @next/next/no-img-element -- imagem externa do Icecat */}
+              <img alt="" className="size-full object-contain p-1" loading="lazy" src={src} />
+            </li>
+          ))}
+        </ul>
+      )}
+    </>
+  );
+}
+
+async function ProductGallery({ product }: { product: ProductDetail }) {
+  const content = await product.content;
+  return <Gallery images={content?.images.length ? content.images : product.image ? [product.image] : []} name={product.name} />;
+}
+
+async function ProductSummary({ content }: { content: ProductDetail["content"] }) {
+  const summary = (await content)?.summary;
+  if (!summary) return null;
+  return (
+    <div className="mt-8">
+      <h2 className="text-xl font-semibold text-ink">Descrição</h2>
+      <p className="mt-3 whitespace-pre-line leading-7 text-neutral-700">{summary}</p>
+    </div>
+  );
+}
+
+async function ProductSpecs({ content }: { content: ProductDetail["content"] }) {
+  const specs = (await content)?.specs;
+  if (!specs?.length) return null;
+  return (
+    <div className="mt-12">
+      <h2 className="text-2xl font-semibold text-ink">Especificações técnicas</h2>
+      <div className="mt-4 grid gap-6 md:grid-cols-2">
+        {specs.map((group) => (
+          <div key={group.group}>
+            <h3 className="font-semibold text-blue-700">{group.group}</h3>
+            <dl className="mt-2 divide-y divide-line border-y border-line text-sm">
+              {group.items.map((item) => (
+                <div className="grid grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)] gap-4 py-2" key={item.name}>
+                  <dt className="text-neutral-700">{item.name}</dt>
+                  <dd className="break-words text-ink">{item.value}</dd>
+                </div>
+              ))}
+            </dl>
+          </div>
+        ))}
+      </div>
+      <p className="mt-4 text-xs text-neutral-600">Especificações fornecidas pelo fabricante via Icecat.</p>
+    </div>
   );
 }

@@ -6,6 +6,8 @@
  * Documentação: https://developer.ingrammicro.com/sites/default/files/2025-11/Cloud%20Marketplace%20API.pdf
  */
 
+import { catalogStore, HOUR } from "@/lib/store/persistent";
+
 type CloudConfig = { baseUrl: string; username: string; password: string; subscriptionKey: string; marketplace: string; clientId?: string };
 
 export type CloudApiProduct = {
@@ -82,7 +84,7 @@ async function cloudFetch<T>(config: CloudConfig, path: string, timeoutMs = 60_0
       "X-Subscription-Key": config.subscriptionKey,
       ...(config.clientId ? { "X-Client-Id": config.clientId } : {}),
     },
-    next: { revalidate: 3600 },
+    cache: "no-store",
     // A lista de produtos da Ingram Cloud pode levar dezenas de segundos na primeira consulta.
     signal: AbortSignal.timeout(timeoutMs),
   });
@@ -93,9 +95,6 @@ async function cloudFetch<T>(config: CloudConfig, path: string, timeoutMs = 60_0
 
 const PAGE = 100;
 const MAX_PRODUCTS = 10_000;
-const CACHE_MS = 6 * 3600_000;
-
-let catalogCache: { at: number; value: Promise<CloudApiProduct[]> } | undefined;
 
 async function loadAllProducts(config: CloudConfig) {
   const first = await cloudFetch<{ data?: CloudApiProduct[]; pagination?: { total?: number } }>(config, `products?offset=0&limit=${PAGE}`);
@@ -107,21 +106,21 @@ async function loadAllProducts(config: CloudConfig) {
     const pages = await Promise.all(offsets.slice(index, index + 6).map((offset) => cloudFetch<{ data?: CloudApiProduct[] }>(config, `products?offset=${offset}&limit=${PAGE}`)));
     for (const page of pages) products.push(...(page.data ?? []));
   }
-  return products;
+  // Guarda só os campos que a loja usa.
+  return products.map(({ mpn, serviceName, name, minimumQuantity, maximumQuantity, prices, billingPeriod }) => ({ mpn, serviceName, name, minimumQuantity, maximumQuantity, prices, billingPeriod }));
 }
 
 /**
- * Catálogo de nuvem liberado para a Creativity. A API não tem busca: o site lê tudo, guarda em memória
- * por 6 horas e filtra aqui. Depois desse prazo, continua mostrando a lista antiga enquanto atualiza.
+ * Catálogo de nuvem liberado para a Creativity. A API não tem busca: o site lê tudo (dezenas de segundos),
+ * guarda em disco por 6 horas e filtra aqui. Depois disso, por até 7 dias, mostra a lista antiga enquanto atualiza.
  */
 export function listCloudProducts(config: CloudConfig): Promise<CloudApiProduct[]> {
-  const now = Date.now();
-  if (catalogCache && now - catalogCache.at < CACHE_MS) return catalogCache.value;
-  const previous = catalogCache;
-  const value = loadAllProducts(config);
-  catalogCache = { at: now, value };
-  value.catch(() => { catalogCache = previous && previous.value !== value ? previous : undefined; });
-  return previous ? previous.value.then((old) => (old.length ? old : value), () => value) : value;
+  return catalogStore.get(`nuvem ${config.baseUrl} ${config.marketplace}`, {
+    freshMs: 6 * HOUR,
+    staleMs: 7 * 24 * HOUR,
+    load: () => loadAllProducts(config),
+    keep: (products) => products.length > 0,
+  });
 }
 
 export async function diagnoseCloud() {

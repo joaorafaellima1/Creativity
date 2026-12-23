@@ -89,6 +89,10 @@ A rota `/loja` busca catálogo, preço e estoque na [Reseller API v6 da Ingram M
 - A Ingram Brasil devolve preços com moeda `BRR` (real) e não aceita o filtro `type=Any` na busca.
 - `STORE_DEMO=true`: mostra produtos de demonstração quando as credenciais ainda não existem. Sem credenciais e sem essa variável, a loja exibe "Catálogo em implantação".
 
+### Velocidade da loja
+
+A Hostinger desliga o processo do Node depois de 5 minutos sem visitas, e o que estava em memória se perde. Por isso, a loja guarda em `STORE_DATA_DIR/cache` os catálogos, os filtros, a cotação do dólar e as fotos do Icecat. Preço e estoque da Ingram Micro não vão para o disco. A pasta `cache` pode ser apagada sem perda: a loja monta tudo de novo, e a primeira visita fica mais lenta.
+
 ## Erro EACCES
 
 Se aparecer `EACCES: permission denied, scandir`, remova a implantação com permissões incorretas e reimporte pelo GitHub. Em upload manual, diretórios devem usar `755` e arquivos `644`. Não inclua `.next` nem `node_modules` no pacote.

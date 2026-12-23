@@ -1,6 +1,8 @@
+import { Suspense } from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { cookies } from "next/headers";
+import { after } from "next/server";
 import { ArrowLeft, ArrowRight, BadgeCheck, Building2, Cloud, Headset, Info, Search, Truck } from "lucide-react";
 import { CommercialCta } from "@/components/marketing/CommercialCta";
 import { CartBar } from "@/components/store/CartBar";
@@ -8,12 +10,13 @@ import { CartLink } from "@/components/store/CartLink";
 import { CatalogFilters } from "@/components/store/CatalogFilters";
 import { iconForCategory } from "@/components/store/CategoryIcon";
 import { ProductCard } from "@/components/store/ProductCard";
+import { CardsSkeleton } from "@/components/store/StoreSkeleton";
 import { StateSelect } from "@/components/store/StateSelect";
 import { Breadcrumbs } from "@/components/ui/Breadcrumbs";
 import { defaultStoreQuery, storeShortcuts } from "@/data/store";
 import { createMetadata } from "@/lib/seo";
-import { getCatalog } from "@/lib/store/catalog";
-import { getCloudConfig } from "@/lib/store/cloud";
+import { getCatalog, getStoreMode } from "@/lib/store/catalog";
+import { getCloudConfig, listCloudProducts } from "@/lib/store/cloud";
 import { getCatalogFacets, mergeFacet } from "@/lib/store/facets";
 import { prettyBrand, prettyName } from "@/lib/store/text.mjs";
 import { normalizeState, stateCookie } from "@/lib/store/cnpj.mjs";
@@ -45,14 +48,10 @@ export default async function StorePage({ searchParams }: Props) {
   const shipToState = normalizeState((await cookies()).get(stateCookie)?.value);
   const category = first(params.categoria).trim().slice(0, 80) || undefined;
   const vendor = first(params.fabricante).trim().slice(0, 80) || undefined;
-  const [catalog, facets] = await Promise.all([getCatalog(query, page, shipToState, { category, vendor }), getCatalogFacets()]);
-  const pageHref = (target: number) => `/loja?${new URLSearchParams({ ...(typed ? { q: typed } : {}), ...(category ? { categoria: category } : {}), ...(vendor ? { fabricante: vendor } : {}), pagina: String(target) })}`;
-  const categoryOptions = mergeFacet(facets.categories, catalog.pageFacets.categories, category).map((value) => ({ value, label: prettyName(value) }));
-  // Nomes diferentes na Ingram podem virar a mesma marca (ex.: "DELL" e "DELL INC"): mostra uma vez só.
-  const vendorOptions = mergeFacet(facets.vendors, catalog.pageFacets.vendors, vendor)
-    .map((value) => ({ value, label: prettyBrand(value) }))
-    .filter((option, index, all) => option.value === vendor || all.findIndex((other) => other.label === option.label) === index);
-  const heading = [query && `“${query}”`, category && prettyName(category), vendor && prettyBrand(vendor)].filter(Boolean).join(" · ");
+  const mode = getStoreMode();
+  const cloud = getCloudConfig();
+  // Deixa a lista de nuvem pronta em segundo plano: a primeira leitura completa leva dezenas de segundos.
+  if (cloud) after(() => listCloudProducts(cloud).then(() => undefined, () => undefined));
 
   return (
     <>
@@ -71,7 +70,7 @@ export default async function StorePage({ searchParams }: Props) {
               <CartLink />
             </div>
           </div>
-          {catalog.mode !== "off" && (
+          {mode !== "off" && (
             <form action="/loja" className="mt-8 flex overflow-hidden rounded-xl bg-white p-1.5 shadow-xl shadow-black/10" role="search">
               <label className="sr-only" htmlFor="store-search">Buscar produtos</label>
               <Search aria-hidden className="ml-3 shrink-0 self-center text-neutral-500" size={20} />
@@ -103,7 +102,7 @@ export default async function StorePage({ searchParams }: Props) {
 
       <section className="bg-[#f7fafc] py-8 md:py-10">
         <div className="site-container">
-          {catalog.mode === "off" ? (
+          {mode === "off" ? (
             <div className="rounded-xl border border-line bg-white p-6 sm:p-8">
               <h2 className="text-2xl font-semibold text-ink">Catálogo em implantação</h2>
               <p className="mt-3 max-w-2xl leading-7 text-neutral-700">Estamos conectando o catálogo online. Enquanto isso, a Creativity faz a cotação de qualquer produto para você.</p>
@@ -121,6 +120,7 @@ export default async function StorePage({ searchParams }: Props) {
                         <Link
                           aria-current={active ? "page" : undefined}
                           className={`flex items-center gap-2 whitespace-nowrap rounded-full border px-4 py-2 text-sm font-semibold transition ${active ? "border-blue-700 bg-blue-700 text-white" : "border-line bg-white text-ink hover:border-blue-700 hover:text-blue-700"}`}
+                          prefetch={false}
                           href={shortcut.query ? `/loja?q=${encodeURIComponent(shortcut.query)}` : "/loja"}
                         >
                           <Icon aria-hidden size={16} /> {shortcut.label}
@@ -131,7 +131,7 @@ export default async function StorePage({ searchParams }: Props) {
                 </ul>
               </nav>
 
-              {getCloudConfig() && (
+              {cloud && (
                 <Link className="mt-5 flex items-center justify-between gap-4 rounded-xl border border-blue-200 bg-gradient-to-r from-blue-50 to-white px-5 py-4 transition hover:border-blue-700" href="/loja/nuvem">
                   <span className="flex items-center gap-3">
                     <span className="grid size-10 shrink-0 place-items-center rounded-full bg-blue-700 text-white"><Cloud aria-hidden size={19} /></span>
@@ -141,40 +141,9 @@ export default async function StorePage({ searchParams }: Props) {
                 </Link>
               )}
 
-              {catalog.mode === "live" && (categoryOptions.length > 0 || vendorOptions.length > 0) && (
-                <CatalogFilters categories={categoryOptions} category={category} query={typed} vendor={vendor} vendors={vendorOptions} />
-              )}
-
-              {catalog.mode === "demo" && (
-                <p className="mt-6 flex items-start gap-2 rounded-md bg-amber-50 px-4 py-3 text-sm leading-6 text-amber-900">
-                  <Info aria-hidden className="mt-0.5 shrink-0" size={17} /> Catálogo de demonstração com produtos e preços ilustrativos. Configure as credenciais da Ingram para exibir o catálogo real.
-                </p>
-              )}
-              {catalog.error && <p className="mt-6 rounded-md bg-red-50 px-4 py-3 text-sm text-red-900" role="alert">{catalog.error}</p>}
-
-              <div className="mt-6 flex flex-wrap items-baseline justify-between gap-2">
-                <h2 className="text-xl font-semibold text-ink">{heading ? `Resultados para ${heading}` : "Produtos em estoque"}</h2>
-                <p className="text-sm text-neutral-700">Não achou o que precisa? <Link className="font-semibold text-blue-700 underline" href="/contato">Peça uma cotação</Link></p>
-              </div>
-
-              {!catalog.error && !catalog.products.length && (
-                <div className="mt-6 rounded-xl border border-dashed border-line bg-white p-8 text-center">
-                  <p className="font-semibold text-ink">Nenhum produto com estoque{heading ? ` para ${heading}` : ""} nesta página.</p>
-                  <p className="mt-2 text-sm text-neutral-700">Tente outro termo, veja a próxima página ou peça uma cotação para a nossa equipe.</p>
-                </div>
-              )}
-
-              <ul className="mt-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-                {catalog.products.map((product) => <ProductCard key={product.sku} product={product} state={shipToState} />)}
-              </ul>
-
-              {catalog.totalPages > 1 && (
-                <nav aria-label="Paginação" className="mt-10 flex items-center justify-between gap-4 rounded-xl border border-line bg-white px-4 py-3">
-                  {page > 1 ? <Link className="site-text-link" href={pageHref(page - 1)}><ArrowLeft aria-hidden size={16} /> Anterior</Link> : <span />}
-                  <span className="text-sm text-neutral-700">Página {page} de {catalog.totalPages}</span>
-                  {page < catalog.totalPages ? <Link className="site-text-link" href={pageHref(page + 1)}>Próxima <ArrowRight aria-hidden size={16} /></Link> : <span />}
-                </nav>
-              )}
+              <Suspense fallback={<CardsSkeleton />} key={JSON.stringify([query, page, shipToState, category, vendor])}>
+                <Catalog category={category} page={page} query={query} shipToState={shipToState} typed={typed} vendor={vendor} />
+              </Suspense>
 
               <p className="mt-8 pb-16 text-xs leading-5 text-neutral-600">Venda exclusiva para empresas com CNPJ, faturada e entregue direto pelo distribuidor. Preços em reais para entrega em {shipToState}, sujeitos a confirmação de estoque, frete e impostos no fechamento do pedido. Imagens ilustrativas.</p>
             </>
@@ -183,6 +152,59 @@ export default async function StorePage({ searchParams }: Props) {
       </section>
       <CommercialCta title="Precisa de um projeto completo?" description="Além do equipamento, a Creativity cuida da instalação, da configuração e do suporte." />
       <CartBar />
+    </>
+  );
+}
+
+type CatalogProps = { query: string; typed: string; page: number; shipToState: string; category?: string; vendor?: string };
+
+/** Parte que depende da Ingram. Fica separada para o topo da página aparecer na hora. */
+async function Catalog({ query, typed, page, shipToState, category, vendor }: CatalogProps) {
+  const [catalog, facets] = await Promise.all([getCatalog(query, page, shipToState, { category, vendor }), getCatalogFacets()]);
+  const pageHref = (target: number) => `/loja?${new URLSearchParams({ ...(typed ? { q: typed } : {}), ...(category ? { categoria: category } : {}), ...(vendor ? { fabricante: vendor } : {}), pagina: String(target) })}`;
+  const categoryOptions = mergeFacet(facets.categories, catalog.pageFacets.categories, category).map((value) => ({ value, label: prettyName(value) }));
+  // Nomes diferentes na Ingram podem virar a mesma marca (ex.: "DELL" e "DELL INC"): mostra uma vez só.
+  const vendorOptions = mergeFacet(facets.vendors, catalog.pageFacets.vendors, vendor)
+    .map((value) => ({ value, label: prettyBrand(value) }))
+    .filter((option, index, all) => option.value === vendor || all.findIndex((other) => other.label === option.label) === index);
+  const heading = [query && `“${query}”`, category && prettyName(category), vendor && prettyBrand(vendor)].filter(Boolean).join(" · ");
+
+  return (
+    <>
+      {catalog.mode === "live" && (categoryOptions.length > 0 || vendorOptions.length > 0) && (
+        <CatalogFilters categories={categoryOptions} category={category} query={typed} vendor={vendor} vendors={vendorOptions} />
+      )}
+
+      {catalog.mode === "demo" && (
+        <p className="mt-6 flex items-start gap-2 rounded-md bg-amber-50 px-4 py-3 text-sm leading-6 text-amber-900">
+          <Info aria-hidden className="mt-0.5 shrink-0" size={17} /> Catálogo de demonstração com produtos e preços ilustrativos. Configure as credenciais da Ingram para exibir o catálogo real.
+        </p>
+      )}
+      {catalog.error && <p className="mt-6 rounded-md bg-red-50 px-4 py-3 text-sm text-red-900" role="alert">{catalog.error}</p>}
+
+      <div className="mt-6 flex flex-wrap items-baseline justify-between gap-2">
+        <h2 className="text-xl font-semibold text-ink">{heading ? `Resultados para ${heading}` : "Produtos em estoque"}</h2>
+        <p className="text-sm text-neutral-700">Não achou o que precisa? <Link className="font-semibold text-blue-700 underline" href="/contato">Peça uma cotação</Link></p>
+      </div>
+
+      {!catalog.error && !catalog.products.length && (
+        <div className="mt-6 rounded-xl border border-dashed border-line bg-white p-8 text-center">
+          <p className="font-semibold text-ink">Nenhum produto com estoque{heading ? ` para ${heading}` : ""} nesta página.</p>
+          <p className="mt-2 text-sm text-neutral-700">Tente outro termo, veja a próxima página ou peça uma cotação para a nossa equipe.</p>
+        </div>
+      )}
+
+      <ul className="mt-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+        {catalog.products.map((product) => <ProductCard key={product.sku} product={product} state={shipToState} />)}
+      </ul>
+
+      {catalog.totalPages > 1 && (
+        <nav aria-label="Paginação" className="mt-10 flex items-center justify-between gap-4 rounded-xl border border-line bg-white px-4 py-3">
+          {page > 1 ? <Link className="site-text-link" href={pageHref(page - 1)} prefetch={false}><ArrowLeft aria-hidden size={16} /> Anterior</Link> : <span />}
+          <span className="text-sm text-neutral-700">Página {page} de {catalog.totalPages}</span>
+          {page < catalog.totalPages ? <Link className="site-text-link" href={pageHref(page + 1)} prefetch={false}>Próxima <ArrowRight aria-hidden size={16} /></Link> : <span />}
+        </nav>
+      )}
     </>
   );
 }
