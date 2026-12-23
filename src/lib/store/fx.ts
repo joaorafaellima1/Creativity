@@ -46,16 +46,17 @@ async function fetchSgs(): Promise<{ ptax: number; date: string } | null> {
  * recusa conexões de alguns servidores fora do Brasil, como o da hospedagem.
  */
 async function fetchBrasilApi(): Promise<{ ptax: number; date: string } | null> {
-  for (let back = 0; back < 7; back += 1) {
+  // A BrasilAPI não aceita a data de hoje (400), então começa por ontem; fim de semana devolve o último dia útil.
+  for (let back = 1; back < 8; back += 1) {
     const day = new Date(Date.now() - back * 86_400_000 - 3 * 3600_000).toISOString().slice(0, 10);
     const response = await fetch(`https://brasilapi.com.br/api/cambio/v1/cotacao/USD/${day}`, { cache: "no-store", signal: AbortSignal.timeout(10_000), headers });
-    if (response.status === 404) continue;
+    if (response.status === 404 || response.status === 400) continue;
     if (!response.ok) throw new Error(`BrasilAPI ${response.status}`);
-    const body = (await response.json()) as { cotacoes?: { cotacao_venda?: number; tipo_boletim?: string }[] };
+    const body = (await response.json()) as { cotacoes?: { cotacao_venda?: number; tipo_boletim?: string; data_hora_cotacao?: string }[] };
     const quotes = (body.cotacoes ?? []).filter((quote) => typeof quote.cotacao_venda === "number" && quote.cotacao_venda > 0);
     // O boletim de fechamento é o PTAX do dia; antes dele, vale o último boletim intermediário.
     const closing = quotes.find((quote) => quote.tipo_boletim?.toUpperCase().includes("FECHAMENTO")) ?? quotes.at(-1);
-    if (closing) return { ptax: closing.cotacao_venda!, date: day };
+    if (closing) return { ptax: closing.cotacao_venda!, date: closing.data_hora_cotacao?.slice(0, 10) || day };
   }
   return null;
 }
