@@ -12,8 +12,8 @@ export const company = {
   /** Token da metatag de verificação do Google Search Console. */
   googleSiteVerification: "ppqnGFVlV_FboTDGQsX8IuD-9Pxge791ela_IGkfvbQ",
   siteUrl: process.env.NEXT_PUBLIC_SITE_URL || "https://creativity.eti.br",
-  phoneDisplay: "(43) 99686-9225",
-  whatsappNumber: "5543996869225",
+  phoneDisplay: "(43) 99159-2909",
+  whatsappNumber: "5543991592909",
   whatsappMessage,
   email: "contato@creativity.eti.br",
   city: "Londrina",
