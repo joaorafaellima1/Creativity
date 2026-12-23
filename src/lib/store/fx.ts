@@ -6,6 +6,8 @@
  */
 
 const CACHE_MS = 6 * 3600_000;
+// O Banco Central recusa (403) pedidos sem um User-Agent de navegador.
+const headers = { Accept: "application/json", "User-Agent": "Mozilla/5.0 (compatible; LojaCreativity/1.0)" };
 let cache: { at: number; value: Promise<UsdRate | null> } | undefined;
 
 export type UsdRate = { rate: number; ptax: number; date: string; source: "ptax" | "reserva" };
@@ -22,7 +24,7 @@ async function fetchPtax(): Promise<{ ptax: number; date: string } | null> {
   const start = new Date(end.getTime() - 10 * 86_400_000);
   const url = "https://olinda.bcb.gov.br/olinda/servico/PTAX/versao/v1/odata/CotacaoDolarPeriodo(dataInicial=@dataInicial,dataFinalCotacao=@dataFinalCotacao)"
     + `?@dataInicial='${mmddyyyy(start)}'&@dataFinalCotacao='${mmddyyyy(end)}'&$format=json&$select=cotacaoVenda,dataHoraCotacao`;
-  const response = await fetch(url, { cache: "no-store", signal: AbortSignal.timeout(10_000), headers: { Accept: "application/json" } });
+  const response = await fetch(url, { cache: "no-store", signal: AbortSignal.timeout(10_000), headers });
   if (!response.ok) throw new Error(`Olinda ${response.status}`);
   const body = (await response.json()) as { value?: { cotacaoVenda?: number; dataHoraCotacao?: string }[] };
   const latest = (body.value ?? []).filter((entry) => typeof entry.cotacaoVenda === "number" && entry.cotacaoVenda > 0).sort((a, b) => String(b.dataHoraCotacao).localeCompare(String(a.dataHoraCotacao)))[0];
@@ -31,7 +33,7 @@ async function fetchPtax(): Promise<{ ptax: number; date: string } | null> {
 
 /** Reserva: série 1 do SGS do Banco Central (dólar, venda, PTAX), com data dd/mm/aaaa. */
 async function fetchSgs(): Promise<{ ptax: number; date: string } | null> {
-  const response = await fetch("https://api.bcb.gov.br/dados/serie/bcdata.sgs.1/dados/ultimos/1?formato=json", { cache: "no-store", signal: AbortSignal.timeout(10_000), headers: { Accept: "application/json" } });
+  const response = await fetch("https://api.bcb.gov.br/dados/serie/bcdata.sgs.1/dados/ultimos/1?formato=json", { cache: "no-store", signal: AbortSignal.timeout(10_000), headers });
   if (!response.ok) throw new Error(`SGS ${response.status}`);
   const [latest] = (await response.json()) as { data?: string; valor?: string }[];
   const ptax = Number(latest?.valor);
