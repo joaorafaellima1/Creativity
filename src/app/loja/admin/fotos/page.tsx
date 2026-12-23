@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { cookies } from "next/headers";
 import { Package, Search } from "lucide-react";
+import { isAdmin } from "@/lib/store/admin";
 import { getCatalog } from "@/lib/store/catalog";
 import { normalizeState, stateCookie } from "@/lib/store/cnpj.mjs";
 import { getManualImages } from "@/lib/store/storage";
@@ -11,6 +12,7 @@ export const dynamic = "force-dynamic";
 type Props = { searchParams: Promise<{ q?: string; pagina?: string; todas?: string }> };
 
 export default async function AdminPhotosPage({ searchParams }: Props) {
+  if (!(await isAdmin())) return null;
   const params = await searchParams;
   const query = (params.q ?? "").trim().slice(0, 80);
   const page = Math.max(1, Math.min(200, Number.parseInt(params.pagina ?? "", 10) || 1));

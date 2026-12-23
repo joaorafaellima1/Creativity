@@ -1,8 +1,10 @@
+import { isAdmin } from "@/lib/store/admin";
 import { listEvents } from "@/lib/store/storage";
 
 export const dynamic = "force-dynamic";
 
 export default async function IngramEventsPage() {
+  if (!(await isAdmin())) return null;
   const events = await listEvents();
   return (
     <div>

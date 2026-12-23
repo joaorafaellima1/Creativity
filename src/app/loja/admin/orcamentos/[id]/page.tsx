@@ -2,6 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft, Mail, MessageCircle } from "lucide-react";
 import { priceBRL } from "@/lib/format";
+import { isAdmin } from "@/lib/store/admin";
 import { getQuote, quoteStatusLabel, quoteTotals, type QuoteStatus } from "@/lib/store/storage";
 import { saveQuote } from "../../actions";
 
@@ -10,6 +11,7 @@ export const dynamic = "force-dynamic";
 type Props = { params: Promise<{ id: string }> };
 
 export default async function AdminQuotePage({ params }: Props) {
+  if (!(await isAdmin())) return null;
   const quote = await getQuote((await params).id);
   if (!quote) notFound();
   const totals = quoteTotals(quote);
