@@ -56,6 +56,13 @@ STORE_DATA_DIR=
 INGRAM_WEBHOOK_SECRET=
 INGRAM_CUSTOMER_CONTACT=
 
+# Aviso por e-mail de contatos e orçamentos (ver seção abaixo)
+NOTIFY_TENANT_ID=
+NOTIFY_CLIENT_ID=
+NOTIFY_CLIENT_SECRET=
+NOTIFY_FROM=
+NOTIFY_TO=
+
 # Assinaturas de nuvem (Ingram Cloud Marketplace API)
 INGRAM_CLOUD_API_URL=
 INGRAM_CLOUD_USERNAME=
@@ -67,7 +74,19 @@ STORE_FX_SPREAD_PERCENT=
 STORE_USD_BRL=
 ```
 
-Sem endpoint de formulário, os contatos continuam pelo WhatsApp. Analytics é opcional e depende do consentimento do visitante.
+Os contatos do formulário ficam gravados em `STORE_DATA_DIR/contatos.json` e aparecem em `/loja/admin/contatos` (exige `STORE_ADMIN_PASSWORD`). Se `NEXT_PUBLIC_CONTACT_FORM_ENDPOINT` estiver definida, o envio também vai para esse endereço. Analytics é opcional e depende do consentimento do visitante.
+
+## Aviso por e-mail (Microsoft Graph)
+
+A cada contato ou orçamento novo, o site pode enviar um e-mail para a equipe. O aviso só liga com as cinco variáveis preenchidas; sem elas, tudo continua sendo gravado no painel, sem e-mail.
+
+- `NOTIFY_TENANT_ID`, `NOTIFY_CLIENT_ID` e `NOTIFY_CLIENT_SECRET`: dados do aplicativo registrado no Microsoft Entra da Creativity. Cadastre só no painel da Hostinger, nunca no repositório.
+- `NOTIFY_FROM`: caixa do Microsoft 365 que envia o aviso.
+- `NOTIFY_TO`: quem recebe. Separe vários endereços com vírgula.
+
+O aplicativo precisa da permissão de aplicativo `Mail.Send` ([sendMail](https://learn.microsoft.com/en-us/graph/api/user-sendmail?view=graph-rest-1.0)). Concedida no Entra, ela permite enviar como qualquer caixa da empresa. Para limitar à caixa de `NOTIFY_FROM`, conceda a função `Application Mail.Send` com escopo no Exchange Online e não dê o consentimento de `Mail.Send` no Entra, porque as duas permissões se somam ([RBAC para aplicativos](https://learn.microsoft.com/en-us/exchange/permissions-exo/application-rbac)). A mudança pode levar de 30 minutos a 2 horas para valer.
+
+O segredo do aplicativo tem validade: anote a data e troque antes de vencer. Se o aviso falhar, o contato continua gravado e os registros do servidor mostram uma linha que começa com `[aviso]`, só com o código do erro.
 
 ## Loja (Ingram Micro)
 
@@ -83,7 +102,7 @@ A rota `/loja` busca catálogo, preço e estoque na [Reseller API v6 da Ingram M
 - Nuvem (`/loja/nuvem`): a Reseller API só traz licenças em chave (ESD). As assinaturas CSP (Microsoft 365, Azure etc.) vêm da Cloud Marketplace API, configurada no menu SimpleAPI do painel do Cloud Marketplace (endereço, usuário e subscription key). A senha é a do usuário da API, e o marketplace é o código do país no endereço do painel. A margem usada é a de "Assinaturas recorrentes" em `src/data/store-margins.ts`. A Ingram Cloud devolve os preços em dólar: o site converte pela cotação PTAX de venda mais recente do Banco Central (atualizada a cada 6 horas) e depois aplica a margem. `STORE_FX_SPREAD_PERCENT` (opcional) soma uma folga ao câmbio, por exemplo 2. `STORE_USD_BRL` (opcional) é a cotação de reserva, usada só se o Banco Central não responder.
 - `STORE_STATUS_TOKEN`: senha livre para abrir `/api/loja/status?token=...`, que mostra em qual etapa a conexão com a Ingram falha. Sem ela, a rota responde 404.
 - `STORE_ADMIN_PASSWORD`: senha do painel interno em `/loja/admin` (mínimo de 10 caracteres). Sem ela, o painel fica desativado. Trocar a senha desconecta todo mundo.
-- `STORE_DATA_DIR` (opcional): pasta onde ficam os orçamentos, as propostas e os avisos da Ingram, em arquivos JSON. O padrão é `~/creativity-loja-dados`, fora da pasta do app, para não ser apagada nos deploys. Faça backup dessa pasta de vez em quando.
+- `STORE_DATA_DIR` (opcional): pasta onde ficam os contatos, os orçamentos, as propostas e os avisos da Ingram, em arquivos JSON. O padrão é `~/creativity-loja-dados`, fora da pasta do app, para não ser apagada nos deploys. Faça backup dessa pasta de vez em quando.
 - `INGRAM_CUSTOMER_CONTACT`: e-mail do seu usuário no portal da Ingram. A Ingram exige esse e-mail para listar as cotações no painel.
 - `INGRAM_WEBHOOK_SECRET` (opcional): chave secreta dos avisos automáticos da Ingram (estoque e status de pedido). Cadastre no portal de desenvolvedor da Ingram o endereço `https://creativity.eti.br/api/loja/webhooks/ingram` com a mesma chave. Sem ela, a rota responde 404.
 - A Ingram Brasil devolve preços com moeda `BRR` (real) e não aceita o filtro `type=Any` na busca.

@@ -1,6 +1,7 @@
 import { mkdir, readFile, rename, unlink, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import path from "node:path";
+import type { ContactInput } from "@/lib/contact";
 
 /**
  * Armazenamento simples em arquivos JSON, fora da pasta do app, para sobreviver aos deploys.
@@ -94,6 +95,29 @@ export function addQuote(input: Omit<QuoteRecord, "id" | "number" | "createdAt" 
 
 export function updateQuote(id: string, change: Partial<Pick<QuoteRecord, "status" | "internalNote">>) {
   return update(QUOTES, [] as QuoteRecord[], (quotes) => ({ next: quotes.map((quote) => (quote.id === id ? { ...quote, ...change } : quote)), result: undefined }));
+}
+
+export type ContactStatus = "novo" | "respondido" | "arquivado";
+export const contactStatusLabel: Record<ContactStatus, string> = { novo: "Novo", respondido: "Respondido", arquivado: "Arquivado" };
+
+/** Contato enviado pelo formulário do site. */
+export type ContactRecord = ContactInput & { id: string; createdAt: string; status: ContactStatus };
+
+const CONTACTS = "contatos.json";
+
+export async function listContacts() {
+  return (await readJson<ContactRecord[]>(CONTACTS, [])).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+}
+
+export function addContact(input: ContactInput) {
+  return update(CONTACTS, [] as ContactRecord[], (contacts) => {
+    const record: ContactRecord = { ...input, id: crypto.randomUUID(), createdAt: new Date().toISOString(), status: "novo" };
+    return { next: [...contacts, record].slice(-5000), result: record };
+  });
+}
+
+export function updateContactStatus(id: string, status: ContactStatus) {
+  return update(CONTACTS, [] as ContactRecord[], (contacts) => ({ next: contacts.map((contact) => (contact.id === id ? { ...contact, status } : contact)), result: undefined }));
 }
 
 export type ProposalLine = { sku: string; vendorPartNumber?: string; name: string; brand?: string; quantity: number; cost: number; price: number };

@@ -41,10 +41,10 @@ Telefone, WhatsApp, e-mail, domínio e endereço resumido ficam em `src/config/c
 
 ## Formulário
 
-O formulário possui validação nativa, consentimento LGPD, honeypot, estados de carregamento, sucesso e erro. Há dois modos:
+O formulário possui validação nativa, consentimento LGPD, honeypot, estados de carregamento, sucesso e erro. Cada envio é gravado primeiro no painel interno (`/loja/admin/contatos`), pela rota `/api/contato`. Depois:
 
-1. Com `NEXT_PUBLIC_CONTACT_FORM_ENDPOINT`: envia por `POST` para Formspree ou serviço compatível.
-2. Sem endpoint: abre o WhatsApp oficial com a mensagem preenchida.
+1. Com `NEXT_PUBLIC_CONTACT_FORM_ENDPOINT`: envia também por `POST` para Formspree ou serviço compatível.
+2. Sem endpoint: confirma o recebimento na página e oferece o WhatsApp. Se a gravação falhar, abre o e-mail do visitante com a mensagem preenchida.
 
 O endpoint nunca deve ser configurado com credenciais ou segredos no navegador.
 
@@ -56,7 +56,8 @@ O ID do GA4 fica em `src/config/company.ts` (`googleAnalyticsId`); `NEXT_PUBLIC_
 
 - `whatsapp_click`: qualquer link para o WhatsApp, com `location` indicando o botão.
 - `email_click`: links `mailto:` do rodapé e da página de contato.
-- `contact_form_email` e `contact_form_whatsapp`: envio do formulário de contato por cada canal.
+- `contact_form_submit`: contato gravado (`mode: painel`) ou enviado também ao endpoint (`mode: endpoint`).
+- `contact_form_whatsapp`: clique em "Continuar pelo WhatsApp". `contact_form_email`: e-mail do visitante aberto porque a gravação falhou.
 - `diagnostic_start` e `diagnostic_complete`: início e conclusão do diagnóstico de maturidade.
 
 ## Conteúdo demonstrativo
