@@ -1,9 +1,10 @@
+import { ProductGallery as ProductGalleryView } from "@/components/store/ProductGallery";
 import { Suspense } from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { cookies } from "next/headers";
-import { ArrowLeft, ArrowRight, CalendarClock, Info, Package, Replace, Warehouse } from "lucide-react";
+import { ArrowLeft, ArrowRight, CalendarClock, Info, Replace, Warehouse } from "lucide-react";
 import { AddToQuoteButton } from "@/components/store/AddToQuoteButton";
 import { CartBar } from "@/components/store/CartBar";
 import { CartLink } from "@/components/store/CartLink";
@@ -149,28 +150,7 @@ export default async function ProductPage({ params }: Props) {
 }
 
 function Gallery({ images, name }: { images: string[]; name: string }) {
-  return (
-    <>
-      <div className="grid aspect-square place-items-center overflow-hidden rounded-lg border border-line bg-mist">
-        {images[0] ? (
-          // eslint-disable-next-line @next/next/no-img-element -- imagem externa do Icecat
-          <img alt={name} className="size-full object-contain p-6" fetchPriority="high" src={images[0]} />
-        ) : (
-          <Package aria-hidden className="text-blue-700/50" size={96} strokeWidth={1.2} />
-        )}
-      </div>
-      {images.length > 1 && (
-        <ul className="mt-3 grid grid-cols-4 gap-3">
-          {images.slice(1, 8).map((src) => (
-            <li className="aspect-square overflow-hidden rounded-md border border-line bg-white" key={src}>
-              {/* eslint-disable-next-line @next/next/no-img-element -- imagem externa do Icecat */}
-              <img alt="" className="size-full object-contain p-1" loading="lazy" src={src} />
-            </li>
-          ))}
-        </ul>
-      )}
-    </>
-  );
+  return <ProductGalleryView images={images} name={name} />;
 }
 
 async function ProductGallery({ product }: { product: ProductDetail }) {

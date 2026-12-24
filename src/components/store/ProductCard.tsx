@@ -6,8 +6,9 @@ import { priceBRL } from "@/lib/format";
 import type { StoreProduct } from "@/lib/store/catalog";
 
 function Photo({ src }: { src: string }) {
+  // absolute: uma foto em pé não pode esticar o cartão e desalinhar a fileira.
   // eslint-disable-next-line @next/next/no-img-element -- imagem externa do Icecat
-  return <img alt="" className="size-full object-contain p-5 transition group-hover:scale-[1.03]" decoding="async" loading="lazy" src={src} />;
+  return <img alt="" className="absolute inset-0 size-full object-contain p-5 transition group-hover:scale-[1.03]" decoding="async" loading="lazy" src={src} />;
 }
 
 async function PendingPhoto({ photo, children }: { photo: Promise<string | null>; children: React.ReactNode }) {
