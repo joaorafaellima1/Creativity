@@ -159,3 +159,23 @@ export async function diagnoseCloud() {
     return { ...summary, token: true, products: false, seconds: Math.round((Date.now() - started) / 1000), detail: error instanceof CloudError ? `${error.status} ${error.detail || error.message}` : String(error).slice(0, 200) };
   }
 }
+
+/** Diagnóstico: itens crus da API cujo nome ou código contém o texto (até 20), para conferir preço e moeda. */
+export async function findRawCloudProducts(text: string) {
+  const config = getCloudConfig();
+  if (!config) return { error: "não configurado" };
+  const needle = text.toLowerCase();
+  const first = await cloudFetch<{ data?: Record<string, unknown>[]; pagination?: { total?: number } }>(config, `products?offset=0&limit=${PAGE}`, 90_000);
+  const total = Math.min(MAX_PRODUCTS, first.pagination?.total ?? 0);
+  const matches: Record<string, unknown>[] = [];
+  const take = (items?: Record<string, unknown>[]) => {
+    for (const item of items ?? []) if (matches.length < 20 && `${item.name} ${item.mpn}`.toLowerCase().includes(needle)) matches.push(item);
+  };
+  take(first.data);
+  const offsets = Array.from({ length: Math.max(0, Math.ceil(total / PAGE) - 1) }, (_, index) => (index + 1) * PAGE);
+  for (let index = 0; index < offsets.length && matches.length < 20; index += 6) {
+    const pages = await Promise.all(offsets.slice(index, index + 6).map((offset) => cloudFetch<{ data?: Record<string, unknown>[] }>(config, `products?offset=${offset}&limit=${PAGE}`, 90_000)));
+    for (const page of pages) take(page.data);
+  }
+  return { total, matches };
+}
