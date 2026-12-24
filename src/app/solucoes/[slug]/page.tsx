@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowRight, Check, ExternalLink, MessageCircle, Plus } from "lucide-react";
+import { AreaSolutionsTabs } from "@/components/marketing/AreaSolutionsTabs";
 import { JsonLd } from "@/components/seo/JsonLd";
 import { PageIntro } from "@/components/ui/PageIntro";
 import { createWhatsappUrl } from "@/config/company";
@@ -53,6 +54,16 @@ export default async function SolutionPage({ params }: PageProps) {
           <ListBlock title="Benefícios esperados" items={solution.outcomes} />
         </div>
       </section>
+
+      {solution.slug === "business-intelligence" && (
+        <section className="site-band border-t border-line bg-mist">
+          <div className="site-container">
+            <h2 className="text-2xl font-semibold sm:text-3xl">Veja como um painel responde</h2>
+            <p className="mt-4 max-w-2xl leading-7 text-neutral-700">Escolha uma área, troque a filial e o período. Todos os números vêm da mesma base fictícia de uma distribuidora com três filiais.</p>
+            <AreaSolutionsTabs />
+          </div>
+        </section>
+      )}
 
       <section className="site-band border-y border-line bg-mist">
         <div className="site-container grid gap-10 lg:grid-cols-2 lg:gap-20">

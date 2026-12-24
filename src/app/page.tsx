@@ -100,7 +100,7 @@ export default function Home() {
         <div className="site-container">
           <p className="site-kicker text-blue-700">Business Intelligence</p>
           <h2 className="site-title mt-4 max-w-3xl">O mesmo dado, decisões melhores em cada área.</h2>
-          <p className="mt-5 max-w-2xl leading-7 text-neutral-700">Veja como uma base integrada pode orientar vendas, caixa, compras e operação a partir das perguntas de cada equipe.</p>
+          <p className="mt-5 max-w-2xl leading-7 text-neutral-700">Escolha uma área, troque a filial e o período e veja os indicadores mudarem juntos. O exemplo usa a base fictícia de uma distribuidora com três filiais.</p>
           <AreaSolutionsTabs />
           <div className="mt-7 flex flex-wrap gap-x-8 gap-y-4">
             <Link className="site-text-link" href="/solucoes/business-intelligence">Conhecer a solução de BI <ArrowRight aria-hidden size={16} /></Link>

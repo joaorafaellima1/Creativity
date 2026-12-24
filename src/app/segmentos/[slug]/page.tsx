@@ -2,11 +2,10 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowRight, MessageCircle } from "lucide-react";
-import { DashboardPreview } from "@/components/dashboards/DashboardPreview";
+import { BiPanel } from "@/components/bi/BiPanel";
 import { JsonLd } from "@/components/seo/JsonLd";
 import { PageIntro } from "@/components/ui/PageIntro";
 import { createWhatsappUrl } from "@/config/company";
-import { getDashboardByKey } from "@/data/dashboards";
 import { getSegmentBySlug, segments } from "@/data/segments";
 import { breadcrumbSchema, createMetadata, serviceSchema } from "@/lib/seo";
 
@@ -45,8 +44,9 @@ export default async function SegmentPage({ params }: Props) {
       </section>
       <section className="site-band border-y border-line bg-mist">
         <div className="site-container">
-          <h2 className="mb-6 text-2xl font-semibold sm:text-3xl">Exemplo de painel para a gestão</h2>
-          <DashboardPreview dashboard={getDashboardByKey(segment.dashboardKey)} />
+          <h2 className="text-2xl font-semibold sm:text-3xl">Exemplo de painel para a gestão</h2>
+          <p className="mt-3 max-w-2xl leading-7 text-neutral-700">Troque a filial e o período para ver os indicadores mudarem juntos. Os dados são fictícios.</p>
+          <div className="mt-6"><BiPanel panelKey={segment.dashboardKey} title={segment.name} /></div>
         </div>
       </section>
       <section className="bg-navy py-12 text-white">

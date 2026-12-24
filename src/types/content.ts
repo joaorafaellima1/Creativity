@@ -1,3 +1,4 @@
+import type { PanelKey } from "@/data/bi-panels";
 export type IconName =
   | "barChart"
   | "briefcase"
@@ -45,7 +46,7 @@ export type Segment = {
   headline: string;
   description: string;
   icon: IconName;
-  dashboardKey: string;
+  dashboardKey: PanelKey;
   priorities: string[];
   opportunities: string[];
 };

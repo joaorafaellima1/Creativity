@@ -30,7 +30,7 @@ export const segments: Segment[] = [
     description:
       "Soluções para distribuidores que operam alto volume, múltiplas unidades, carteira comercial, compras, crédito e logística.",
     icon: "truck",
-    dashboardKey: "logistica",
+    dashboardKey: "estoque",
     priorities: [
       "Faturamento, metas, margem e carteira por vendedor e região.",
       "Giro, cobertura, ruptura e excesso de estoque.",
@@ -51,7 +51,7 @@ export const segments: Segment[] = [
     description:
       "Tecnologia para indústrias que precisam integrar operação, vendas, estoque, infraestrutura e gestão com segurança e previsibilidade.",
     icon: "factory",
-    dashboardKey: "executivo",
+    dashboardKey: "industria",
     priorities: [
       "Produção planejada x realizada, capacidade e eficiência.",
       "Custos, perdas, retrabalho e qualidade.",
@@ -72,7 +72,7 @@ export const segments: Segment[] = [
     description:
       "Soluções para empresas de serviços acompanharem projetos, equipes, clientes, contratos, receitas, custos e qualidade de atendimento.",
     icon: "briefcase",
-    dashboardKey: "financeiro",
+    dashboardKey: "servicos",
     priorities: [
       "Receitas, despesas, caixa e previsibilidade.",
       "Carteira, contratos, recorrência e qualidade de atendimento.",
