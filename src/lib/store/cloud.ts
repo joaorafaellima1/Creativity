@@ -16,8 +16,13 @@ export type CloudApiProduct = {
   name?: string;
   minimumQuantity?: number;
   maximumQuantity?: number;
+  /** Preço sugerido pela Ingram ao cliente final. */
   prices?: { currency?: string; amount?: number | string; type?: string }[];
+  /** Custo da revenda (Creativity). É sobre ele que a margem é aplicada. */
+  costs?: { currency?: string; amount?: number | string; type?: string }[];
   billingPeriod?: { type?: string; duration?: number };
+  /** Prazo de compromisso da assinatura (mensal, anual, 3 anos). */
+  subscriptionPeriod?: { type?: string; duration?: number };
 };
 
 export function getCloudConfig(): CloudConfig | null {
@@ -107,7 +112,7 @@ async function loadAllProducts(config: CloudConfig) {
     for (const page of pages) products.push(...(page.data ?? []));
   }
   // Guarda só os campos que a loja usa.
-  return products.map(({ mpn, serviceName, name, minimumQuantity, maximumQuantity, prices, billingPeriod }) => ({ mpn, serviceName, name, minimumQuantity, maximumQuantity, prices, billingPeriod }));
+  return products.map(({ mpn, serviceName, name, minimumQuantity, maximumQuantity, prices, costs, billingPeriod, subscriptionPeriod }) => ({ mpn, serviceName, name, minimumQuantity, maximumQuantity, prices, costs, billingPeriod, subscriptionPeriod }));
 }
 
 /**
