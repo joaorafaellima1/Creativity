@@ -1,27 +1,20 @@
-import { NextResponse } from "next/server";
+import { after, NextResponse } from "next/server";
+import { company } from "@/config/company";
+import { quoteNotice, sendNotice } from "@/lib/notify";
+import { createIpLimiter } from "@/lib/rate-limit";
 import { quoteSnapshot } from "@/lib/store/catalog";
 import { isValidCnpj, normalizeState } from "@/lib/store/cnpj.mjs";
 import { addQuote } from "@/lib/store/storage";
 
 export const dynamic = "force-dynamic";
 
-const recent = new Map<string, number[]>();
-
-/** Limite simples por IP: 8 orçamentos a cada 10 minutos. */
-function allowed(ip: string) {
-  const now = Date.now();
-  const hits = (recent.get(ip) ?? []).filter((time) => now - time < 600_000);
-  if (hits.length >= 8) return false;
-  recent.set(ip, [...hits, now]);
-  if (recent.size > 5000) recent.clear();
-  return true;
-}
+/** 8 orçamentos a cada 10 minutos por IP. */
+const allowed = createIpLimiter(8, 600_000);
 
 const text = (value: unknown, max: number) => (typeof value === "string" ? value.trim().slice(0, max) : "");
 
 export async function POST(request: Request) {
-  const ip = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "local";
-  if (!allowed(ip)) return NextResponse.json({ error: "Muitas solicitações. Tente novamente em alguns minutos." }, { status: 429 });
+  if (!allowed(request)) return NextResponse.json({ error: "Muitas solicitações. Tente novamente em alguns minutos." }, { status: 429 });
   let body: Record<string, unknown>;
   try {
     body = (await request.json()) as Record<string, unknown>;
@@ -68,5 +61,6 @@ export async function POST(request: Request) {
       return { sku: item.sku, name: item.name, quantity: item.quantity, shownPrice: item.shownPrice, price: live?.price ?? item.shownPrice, cost: live?.cost ?? null, inStock: live?.inStock };
     }),
   });
+  after(() => sendNotice(quoteNotice(record, `${company.siteUrl}/loja/admin/orcamentos/${record.id}`)));
   return NextResponse.json({ number: record.number });
 }

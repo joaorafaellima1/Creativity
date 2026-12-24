@@ -7,7 +7,7 @@ import { adminCookie, checkPassword, isAdmin, sessionToken } from "@/lib/store/a
 import { saleFromCost } from "@/lib/store/catalog";
 import { getIngramConfig, getIngramQuote } from "@/lib/store/ingram";
 import { prettyBrand, prettyName } from "@/lib/store/text.mjs";
-import { addProposal, type QuoteStatus, saveUploadedImage, setManualImage, updateQuote } from "@/lib/store/storage";
+import { addProposal, type ContactStatus, contactStatusLabel, type QuoteStatus, saveUploadedImage, setManualImage, updateContactStatus, updateQuote } from "@/lib/store/storage";
 
 let failures: number[] = [];
 
@@ -37,6 +37,14 @@ export async function saveQuote(data: FormData) {
   await updateQuote(id, { ...(statuses.includes(status) ? { status } : {}), internalNote: String(data.get("internalNote") ?? "").slice(0, 2000) });
   revalidatePath("/loja/admin");
   redirect(`/loja/admin/orcamentos/${id}`);
+}
+
+export async function saveContactStatus(data: FormData) {
+  if (!(await isAdmin())) redirect("/loja/admin");
+  const status = String(data.get("status") ?? "");
+  if (Object.hasOwn(contactStatusLabel, status)) await updateContactStatus(String(data.get("id") ?? ""), status as ContactStatus);
+  // "layout" atualiza também a quantidade de novos no menu.
+  revalidatePath("/loja/admin", "layout");
 }
 
 /** Gera uma proposta pública a partir de uma cotação da Ingram: preço especial + margem da categoria. */

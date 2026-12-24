@@ -17,7 +17,38 @@ const interests = [
 
 const inputClass = "mt-2 min-h-12 w-full rounded-md border border-neutral-400 bg-white px-3 py-3 text-base font-normal text-ink transition focus:border-blue-700";
 
-type Feedback = { text: string; kind: "success" | "error" | "whatsapp"; whatsapp?: string };
+type Feedback = { text: string; kind: "success" | "error" | "whatsapp"; whatsapp?: string; mailto?: string };
+
+type Saved = { status: "saved" } | { status: "invalid"; error: string } | { status: "failed" };
+
+async function sendToEndpoint(url: string, data: FormData) {
+  try {
+    const response = await fetch(url, { method: "POST", body: data, headers: { Accept: "application/json" }, signal: AbortSignal.timeout(12000) });
+    return response.ok;
+  } catch {
+    return false;
+  }
+}
+
+/** Grava o contato no painel da Creativity. Nunca lança erro, para os outros caminhos continuarem valendo. */
+async function saveContact(data: FormData): Promise<Saved> {
+  try {
+    const response = await fetch("/api/contato", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(Object.fromEntries(data)),
+      // O pedido termina mesmo se o visitante for para o WhatsApp ou fechar a página.
+      keepalive: true,
+      signal: AbortSignal.timeout(8000),
+    });
+    if (response.ok) return { status: "saved" };
+    if (response.status !== 400) return { status: "failed" };
+    const body = (await response.json()) as { error?: string };
+    return { status: "invalid", error: body.error || "Confira os dados e tente novamente." };
+  } catch {
+    return { status: "failed" };
+  }
+}
 
 export function ContactForm() {
   const [sending, setSending] = useState(false);
@@ -42,38 +73,54 @@ export function ContactForm() {
     const whatsapp = createWhatsappUrl(["Olá, gostaria de falar com a Creativity.", ...lines].join("\n"));
     const submitter = (event.nativeEvent as SubmitEvent).submitter as HTMLButtonElement | null;
 
-    if (!endpoint && submitter?.value === "email") {
-      const subject = `Contato pelo site: ${String(data.get("company") ?? "").trim() || "nova solicitação"}`;
-      window.location.href = `mailto:${company.email}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(lines.join("\n"))}`;
-      setFeedback({ kind: "success", text: `Seu programa de e-mail foi aberto com a mensagem preenchida. Se ele não abrir, escreva para ${company.email}.` });
-      trackEvent("contact_form_email", { method: "email" });
-      return;
-    }
-
-    if (!endpoint) {
-      window.open(whatsapp, "_blank", "noopener,noreferrer");
-      setFeedback({ kind: "whatsapp", text: "Mensagem preparada. Revise e envie pelo WhatsApp.", whatsapp });
-      trackEvent("contact_form_whatsapp", { method: "whatsapp" });
-      return;
-    }
+    const subject = `Contato pelo site: ${String(data.get("company") ?? "").trim() || "nova solicitação"}`;
+    const mailto = `mailto:${company.email}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(lines.join("\n"))}`;
 
     pending.current = true;
     setSending(true);
     setFeedback(undefined);
+    const saving = saveContact(data);
     try {
-      const response = await fetch(endpoint, {
-        method: "POST",
-        body: data,
-        headers: { Accept: "application/json" },
-        signal: AbortSignal.timeout(12000),
-      });
-      if (!response.ok) throw new Error("Falha de envio");
-      setFeedback({ kind: "success", text: "Mensagem enviada. A Creativity retornará pelo e-mail informado." });
-      form.reset();
-      trackEvent("contact_form_submit", { mode: "endpoint" });
-    } catch {
-      setFeedback({ kind: "error", text: "O envio não foi confirmado. Tente novamente ou continue pelo WhatsApp.", whatsapp });
-      trackEvent("contact_form_error");
+      if (!endpoint && submitter?.value === "whatsapp") {
+        // Abre ainda dentro do clique: depois de um await, o navegador bloquearia a janela.
+        window.open(whatsapp, "_blank", "noopener,noreferrer");
+        trackEvent("contact_form_whatsapp", { method: "whatsapp" });
+        const saved = await saving;
+        if (saved.status === "saved") form.reset();
+        setFeedback({
+          kind: "whatsapp",
+          text: saved.status === "saved"
+            ? "Recebemos seu contato e retornaremos pelo e-mail informado. Se preferir, envie também a mensagem pelo WhatsApp."
+            : "Mensagem preparada. Revise e envie pelo WhatsApp para a Creativity receber seu contato.",
+          whatsapp,
+        });
+        return;
+      }
+
+      const saved = await saving;
+      if (saved.status === "invalid") {
+        setFeedback({ kind: "error", text: saved.error });
+        trackEvent("contact_form_error");
+        return;
+      }
+
+      const delivered = endpoint ? await sendToEndpoint(endpoint, data) : false;
+      if (delivered || saved.status === "saved") {
+        setFeedback({ kind: "success", text: "Mensagem enviada. A Creativity retornará pelo e-mail informado. Se preferir, continue a conversa pelo WhatsApp.", whatsapp });
+        form.reset();
+        trackEvent("contact_form_submit", { mode: delivered ? "endpoint" : "painel" });
+        return;
+      }
+
+      if (endpoint) {
+        setFeedback({ kind: "error", text: "O envio não foi confirmado. Tente novamente ou continue pelo WhatsApp.", whatsapp });
+        trackEvent("contact_form_error");
+        return;
+      }
+
+      window.location.href = mailto;
+      setFeedback({ kind: "error", text: `Não foi possível registrar a mensagem no site. Envie pelo programa de e-mail, que abrimos com a mensagem preenchida, ou pelo WhatsApp. Se nada abrir, escreva para ${company.email}.`, whatsapp, mailto });
+      trackEvent("contact_form_email", { method: "email" });
     } finally {
       pending.current = false;
       setSending(false);
@@ -116,10 +163,11 @@ export function ContactForm() {
         </button>
       ) : (
         <div className="mt-6 flex flex-wrap gap-3">
-          <button className="site-button cursor-pointer" name="channel" type="submit" value="email">
-            Enviar por e-mail <Mail aria-hidden size={17} />
+          <button className="site-button cursor-pointer disabled:cursor-wait disabled:opacity-70" disabled={sending} name="channel" type="submit" value="email">
+            {sending ? "Enviando…" : "Enviar solicitação"}
+            {sending ? <LoaderCircle aria-hidden className="animate-spin" size={17} /> : <ArrowRight aria-hidden size={17} />}
           </button>
-          <button className="site-button site-button-outline-dark cursor-pointer" name="channel" type="submit" value="whatsapp">
+          <button className="site-button site-button-outline-dark cursor-pointer disabled:cursor-wait disabled:opacity-70" disabled={sending} name="channel" type="submit" value="whatsapp">
             Continuar pelo WhatsApp <MessageCircle aria-hidden size={17} />
           </button>
         </div>
@@ -128,6 +176,7 @@ export function ContactForm() {
         {feedback && (
           <div className={`mt-4 rounded-md px-4 py-3 text-sm leading-6 ${feedback.kind === "error" ? "bg-red-50 text-red-900" : "bg-mist text-ink"}`}>
             <p>{feedback.text}</p>
+            {feedback.mailto && <a className="site-text-link mr-6 mt-2 underline" href={feedback.mailto}>Abrir e-mail <Mail aria-hidden size={16} /></a>}
             {feedback.whatsapp && <a className="site-text-link mt-2 underline" href={feedback.whatsapp} target="_blank" rel="noopener noreferrer">Abrir WhatsApp <ArrowRight aria-hidden size={16} /></a>}
           </div>
         )}
