@@ -135,7 +135,7 @@ export default async function StorePage({ searchParams }: Props) {
                 <Link className="mt-5 flex items-center justify-between gap-4 rounded-xl border border-blue-200 bg-gradient-to-r from-blue-50 to-white px-5 py-4 transition hover:border-blue-700" href="/loja/nuvem">
                   <span className="flex items-center gap-3">
                     <span className="grid size-10 shrink-0 place-items-center rounded-full bg-blue-700 text-white"><Cloud aria-hidden size={19} /></span>
-                    <span><strong className="block text-ink">Assinaturas de nuvem</strong><span className="text-sm text-neutral-700">Microsoft 365, Azure e outras, com preço por licença</span></span>
+                    <span><strong className="block text-ink">Assinaturas de nuvem</strong><span className="text-sm text-neutral-700">Azure, backup e outras, com preço por licença</span></span>
                   </span>
                   <ArrowRight aria-hidden className="shrink-0 text-blue-700" size={20} />
                 </Link>

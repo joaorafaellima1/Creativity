@@ -13,7 +13,7 @@ export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = createMetadata({
   title: "Assinaturas de nuvem para empresas",
-  description: "Microsoft 365, Azure e outras assinaturas de nuvem com preço por licença. Contrate com a Creativity.",
+  description: "Azure, backup, armazenamento e assinatura eletrônica com preço por licença. Microsoft 365 sob cotação com a Creativity.",
   path: "/loja/nuvem",
 });
 
@@ -42,8 +42,8 @@ export default async function CloudStorePage({ searchParams }: Props) {
           <div className="flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
             <div className="max-w-2xl">
               <p className="site-kicker text-[var(--brand-aqua)]">Assinaturas de nuvem</p>
-              <h1 className="mt-3 text-3xl font-semibold leading-tight sm:text-4xl">Microsoft 365, Azure e mais, com preço por licença</h1>
-              <p className="mt-4 leading-7 text-white/80">Escolha as assinaturas e a quantidade de licenças. A Creativity configura o tenant, migra os dados e dá suporte no dia a dia.</p>
+              <h1 className="mt-3 text-3xl font-semibold leading-tight sm:text-4xl">Azure, backup e mais, com preço por licença</h1>
+              <p className="mt-4 leading-7 text-white/80">Escolha as assinaturas e a quantidade de licenças. A Creativity configura o tenant, migra os dados e dá suporte no dia a dia. Para Microsoft 365, <Link className="font-semibold text-white underline" href="/contato">peça uma cotação</Link>.</p>
             </div>
             <CartLink />
           </div>
@@ -51,7 +51,7 @@ export default async function CloudStorePage({ searchParams }: Props) {
             <form action="/loja/nuvem" className="mt-8 flex overflow-hidden rounded-xl bg-white p-1.5 shadow-xl shadow-black/10" role="search">
               <label className="sr-only" htmlFor="cloud-search">Buscar assinaturas</label>
               <Search aria-hidden className="ml-3 shrink-0 self-center text-neutral-500" size={20} />
-              <input className="min-h-12 w-full min-w-0 bg-transparent px-3 text-base text-ink outline-none placeholder:text-neutral-500" defaultValue={query} id="cloud-search" maxLength={80} name="q" placeholder="Ex.: Business Standard, Exchange, Teams" type="search" />
+              <input className="min-h-12 w-full min-w-0 bg-transparent px-3 text-base text-ink outline-none placeholder:text-neutral-500" defaultValue={query} id="cloud-search" maxLength={80} name="q" placeholder="Ex.: Azure, Acronis, Dropbox" type="search" />
               {service && <input name="servico" type="hidden" value={service} />}
               <button className="site-button shrink-0 cursor-pointer" type="submit">Buscar</button>
             </form>
