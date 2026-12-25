@@ -1,5 +1,5 @@
 import { ProductGallery as ProductGalleryView } from "@/components/store/ProductGallery";
-import { Suspense } from "react";
+import { cache, Suspense } from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -14,26 +14,37 @@ import { priceBRL } from "@/lib/format";
 import { createMetadata } from "@/lib/seo";
 import { getProduct, type ProductDetail } from "@/lib/store/catalog";
 import { normalizeState, stateCookie } from "@/lib/store/cnpj.mjs";
+import { productTitle } from "@/lib/store/text.mjs";
 
 export const dynamic = "force-dynamic";
 
 type Props = { params: Promise<{ sku: string }> };
 
+/** O título e a página usam a mesma consulta, feita uma vez por visita. */
+const loadProduct = cache(async (rawSku: string) => {
+  const shipToState = normalizeState((await cookies()).get(stateCookie)?.value);
+  return getProduct(decodeURIComponent(rawSku).slice(0, 40), shipToState);
+});
+
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { sku } = await params;
+  const product = await loadProduct(sku).catch(() => null);
+  const title = product ? productTitle(product.name, product.brand) : `Produto ${decodeURIComponent(sku)}`;
   return createMetadata({
-    title: `Produto ${decodeURIComponent(sku)}`,
-    description: "Preço, estoque e especificações do produto na loja da Creativity.",
+    title,
+    description: product
+      ? `${title}: consulte preço, estoque e especificações. Venda para empresas com CNPJ, com nota fiscal do distribuidor.`
+      : "Preço, estoque e especificações do produto na loja da Creativity.",
     path: `/loja/produto/${sku}`,
   });
 }
 
 export default async function ProductPage({ params }: Props) {
-  const sku = decodeURIComponent((await params).sku).slice(0, 40);
+  const { sku } = await params;
   const shipToState = normalizeState((await cookies()).get(stateCookie)?.value);
   let product: Awaited<ReturnType<typeof getProduct>>;
   try {
-    product = await getProduct(sku, shipToState);
+    product = await loadProduct(sku);
   } catch {
     return (
       <section className="site-band">
