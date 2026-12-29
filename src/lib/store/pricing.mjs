@@ -24,6 +24,31 @@ export function salePrice({ customerPrice, mapPrice }, markupPercent) {
   return Math.ceil(Math.max(withMargin, floor) * 100) / 100;
 }
 
+/** Fração da margem da categoria que nunca é cedida para acompanhar o mercado: 0,5 = metade. */
+export const MIN_MARGIN_SHARE = 0.5;
+/** Preço de mercado mais velho que isso deixa de valer, e o produto volta à margem normal. */
+export const MARKET_MAX_DAYS = 21;
+
+/** Preço de mercado ainda válido para o código Ingram, ou null. */
+export function freshMarketPrice(entry, now = Date.now()) {
+  if (!entry || !(entry.price > 0)) return null;
+  const age = now - Date.parse(`${entry.checkedAt}T00:00:00-03:00`);
+  return age >= 0 && age <= MARKET_MAX_DAYS * 86_400_000 ? entry.price : null;
+}
+
+/**
+ * Preço de venda que acompanha o mercado:
+ * - já igual ou abaixo do mercado: fica o preço normal (custo + margem da categoria);
+ * - acima: desce até o preço do mercado, sem passar da margem mínima nem do MAP;
+ * - nem a margem mínima alcança o mercado: fica o preço normal, porque ceder margem não ganharia a venda.
+ */
+export function marketSalePrice(pricing, markupPercent, marketPrice) {
+  const normal = salePrice(pricing, markupPercent);
+  if (normal === null || !(marketPrice > 0) || normal <= marketPrice) return normal;
+  const floor = salePrice(pricing, markupPercent * MIN_MARGIN_SHARE);
+  return floor <= marketPrice ? marketPrice : normal;
+}
+
 export function stockLabel(availability) {
   if (!availability) return { status: "consulta", label: "Consultar prazo" };
   const total = Number(availability.totalAvailability ?? 0);

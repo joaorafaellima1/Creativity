@@ -6,3 +6,7 @@ export declare function markupFor(categoryText: string | undefined, rules: { ter
 export declare function purchasable(item: { discontinued?: string | boolean; authorizedToPurchase?: string | boolean } | undefined, pna?: { productAuthorized?: boolean | string }): boolean;
 export declare function earliestEta(warehouses: { quantityBackorderedEta?: string }[] | undefined): string | null;
 export declare function warehouseStock(warehouses: { location?: string; warehouseId?: string; quantityAvailable?: number; quantityBackorderedEta?: string }[] | undefined): { location: string; quantity: number; eta: string | null }[];
+export declare const MIN_MARGIN_SHARE: number;
+export declare const MARKET_MAX_DAYS: number;
+export declare function freshMarketPrice(entry: { price: number; checkedAt: string } | undefined, now?: number): number | null;
+export declare function marketSalePrice(pricing: { customerPrice?: number | null; mapPrice?: number | null }, markupPercent: number, marketPrice: number | null): number | null;
