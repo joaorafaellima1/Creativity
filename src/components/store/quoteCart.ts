@@ -56,7 +56,7 @@ export function addToCart(item: Omit<CartItem, "quantity">, quantity = 1) {
   const items = read();
   const existing = items.find((entry) => entry.sku === item.sku);
   write(existing
-    ? items.map((entry) => (entry.sku === item.sku ? { ...entry, ...item, quantity: Math.min(999, entry.quantity + quantity) } : entry))
+    ? items.map((entry) => (entry.sku === item.sku ? { ...entry, ...item, quantity: Math.min(999, entry.quantity + 1) } : entry))
     : [...items, { ...item, quantity }]);
 }
 

@@ -2,6 +2,7 @@ import { mkdir, readFile, rename, unlink, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import path from "node:path";
 import type { ContactInput } from "@/lib/contact";
+import type { CloudActivation } from "@/lib/store/cloud-order.mjs";
 
 /**
  * Armazenamento simples em arquivos JSON, fora da pasta do app, para sobreviver aos deploys.
@@ -63,6 +64,23 @@ export type QuoteRecord = {
   endUser?: { company: string; cnpj?: string; contact?: string; email?: string };
   lines: QuoteLine[];
   internalNote?: string;
+  /** Dados para ativar as assinaturas de nuvem (conta Microsoft, endereço, aceite do contrato). */
+  cloud?: CloudActivation;
+  /** Andamento do pedido na Ingram Cloud. */
+  cloudOrder?: CloudOrderState;
+};
+
+export type CloudOrderState = {
+  customerId?: string;
+  customerStatus?: string;
+  orderId?: string;
+  orderStatus?: string;
+  /** Total da estimativa da Ingram, na moeda que ela devolve. */
+  estimate?: { total: number; currency: string; at: string };
+  sentAt?: string;
+  checkedAt?: string;
+  lastError?: string;
+  log: { at: string; text: string }[];
 };
 
 export function quoteTotals(quote: QuoteRecord) {
@@ -91,6 +109,19 @@ export function addQuote(input: Omit<QuoteRecord, "id" | "number" | "createdAt" 
     const record: QuoteRecord = { ...input, id: crypto.randomUUID(), number: `CR-${day}-${String(sameDay + 1).padStart(3, "0")}`, createdAt: now.toISOString(), status: "novo" };
     return { next: [...quotes, record].slice(-5000), result: record };
   });
+}
+
+/** Atualiza o andamento do pedido na Ingram Cloud e guarda o histórico (últimos 30 registros). */
+export function updateCloudOrder(id: string, change: Partial<Omit<CloudOrderState, "log">>, logText?: string) {
+  return update(QUOTES, [] as QuoteRecord[], (quotes) => ({
+    next: quotes.map((quote) => {
+      if (quote.id !== id) return quote;
+      const previous = quote.cloudOrder ?? { log: [] };
+      const log = logText ? [...previous.log, { at: new Date().toISOString(), text: logText.slice(0, 500) }].slice(-30) : previous.log;
+      return { ...quote, cloudOrder: { ...previous, ...change, log } };
+    }),
+    result: undefined,
+  }));
 }
 
 export function updateQuote(id: string, change: Partial<Pick<QuoteRecord, "status" | "internalNote">>) {

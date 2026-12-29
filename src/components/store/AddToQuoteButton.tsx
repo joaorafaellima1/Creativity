@@ -5,14 +5,15 @@ import { Check, Plus } from "lucide-react";
 import { trackEvent } from "@/lib/analytics";
 import { addToCart, type CartItem } from "@/components/store/quoteCart";
 
-export function AddToQuoteButton({ product }: { product: Omit<CartItem, "quantity"> }) {
+/** initialQuantity: quantidade ao adicionar pela primeira vez (por exemplo, o mínimo de licenças). */
+export function AddToQuoteButton({ product, initialQuantity = 1 }: { product: Omit<CartItem, "quantity">; initialQuantity?: number }) {
   const [added, setAdded] = useState(false);
   return (
     <button
       className="site-button mt-4 w-full cursor-pointer"
       type="button"
       onClick={() => {
-        addToCart(product);
+        addToCart(product, Math.max(1, Math.floor(initialQuantity)));
         setAdded(true);
         trackEvent("add_to_quote", { item_id: product.sku, item_brand: product.brand, value: product.price ?? undefined, currency: "BRL" });
         window.setTimeout(() => setAdded(false), 1800);
