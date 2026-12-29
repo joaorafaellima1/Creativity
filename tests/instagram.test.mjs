@@ -101,3 +101,21 @@ test("falhas seguidas: para na quarta e avisa uma vez", () => scenario({ api: { 
   assert.equal((await storage.listSocial()).s.tries, 4);
   assert.equal(log.alerts.length, 1);
 }));
+
+test("API da Meta: endereço, conta e acesso no cabeçalho; o erro não traz o acesso", async () => {
+  const { instagramApi } = await import("../src/lib/social/instagram.ts");
+  const original = globalThis.fetch;
+  const calls = [];
+  globalThis.fetch = async (url, init) => { calls.push({ url: String(url), init }); return Response.json({ id: "9", username: "creativitytecnologiabr" }); };
+  try {
+    const api = instagramApi("segredo", "178");
+    assert.deepEqual(await api.account(), { id: "178", username: "creativitytecnologiabr" });
+    await api.create("178", { media_type: "STORIES", image_url: "https://site/a.jpg" });
+    await api.publish("178", "9");
+    assert.deepEqual(calls.map(({ url }) => url), ["178?fields=username", "178/media", "178/media_publish"].map((path) => `https://graph.facebook.com/v27.0/${path}`));
+    assert.ok(calls.every(({ url, init }) => !url.includes("segredo") && init.headers.Authorization === "Bearer segredo"));
+    assert.equal(calls[1].init.body.get("media_type"), "STORIES");
+    globalThis.fetch = async () => Response.json({ error: { code: 190, message: "segredo" } }, { status: 400 });
+    await assert.rejects(api.account(), (error) => error.message === "Instagram 400 código 190/-");
+  } finally { globalThis.fetch = original; }
+});
