@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { chatPhone } from "@/lib/notify";
 import { isAdmin } from "@/lib/store/admin";
 import { getConversation } from "@/lib/store/storage";
 import { whatsappConfig } from "@/lib/whatsapp/cloud-api";
@@ -19,12 +20,12 @@ export default async function AdminChatPage({ params }: { params: Promise<{ id: 
   const chat = await getConversation((await params).id);
   if (!chat) notFound();
   const { lead } = chat;
-  const facts = [["Telefone", `+${chat.phone}`], ["Nome", lead?.name ?? chat.name], ["Empresa", lead?.company], ["E-mail", lead?.email], ["Necessidade", lead?.need], ["Reunião pedida", lead?.meeting], ["Orçamentos", chat.quotes?.join(", ")], ["Resumo", lead?.summary], ["Último erro", chat.lastError]].filter(([, value]) => value);
+  const facts = [["Telefone", chatPhone(chat)], ["Nome", lead?.name ?? chat.name], ["Empresa", lead?.company], ["E-mail", lead?.email], ["Necessidade", lead?.need], ["Reunião pedida", lead?.meeting], ["Orçamentos", chat.quotes?.join(", ")], ["Resumo", lead?.summary], ["Último erro", chat.lastError]].filter(([, value]) => value);
   const human = chat.mode === "pessoa";
   return (
     <div>
       <Link className="text-sm font-semibold text-blue-700 underline" href="/loja/admin/whatsapp">Todas as conversas</Link>
-      <h1 className="mt-3 text-2xl font-semibold text-ink">{lead?.company || lead?.name || chat.name || `+${chat.phone}`}</h1>
+      <h1 className="mt-3 text-2xl font-semibold text-ink">{lead?.company || lead?.name || chat.name || chatPhone(chat)}</h1>
       {chat.attention && <p className="mt-3 rounded-md bg-amber-50 px-4 py-3 text-amber-900">{chat.attention}</p>}
       <div className="mt-4 flex flex-wrap items-center gap-2">
         <p className="text-sm text-neutral-700">{human ? "Uma pessoa está atendendo." : `${sellerName} está atendendo.`}</p>

@@ -53,10 +53,13 @@ export function quoteNotice(quote: QuoteRecord, panelUrl: string): Notice {
 export function chatNotice(chat: ConversationRecord, reason: string, panelUrl: string): Notice {
   const { lead } = chat;
   return {
-    subject: oneLine(`WhatsApp: ${lead?.company || lead?.name || chat.name || `+${chat.phone}`}`),
-    html: `<p>${escapeHtml(reason)}</p>${table([["Telefone", `+${chat.phone}`], ["Nome", lead?.name || chat.name], ["Empresa", lead?.company], ["E-mail", lead?.email], ["Necessidade", lead?.need], ["Reunião pedida", lead?.meeting], ["Resumo", lead?.summary]])}${panelLink(panelUrl)}`,
+    subject: oneLine(`WhatsApp: ${lead?.company || lead?.name || chat.name || chatPhone(chat)}`),
+    html: `<p>${escapeHtml(reason)}</p>${table([["Telefone", chatPhone(chat)], ["Nome", lead?.name || chat.name], ["Empresa", lead?.company], ["E-mail", lead?.email], ["Necessidade", lead?.need], ["Reunião pedida", lead?.meeting], ["Resumo", lead?.summary]])}${panelLink(panelUrl)}`,
   };
 }
+
+/** Telefone para mostrar à equipe. Quem usa nome de usuário no WhatsApp pode esconder o número. */
+export const chatPhone = (chat: ConversationRecord) => (chat.phone ? `+${chat.phone}` : chat.lead?.phone ?? "Telefone oculto");
 
 /** Só o código do erro vai para o registro; a resposta completa pode ter dados internos. */
 async function failure(step: string, response: Response) {

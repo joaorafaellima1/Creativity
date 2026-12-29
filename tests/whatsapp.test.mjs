@@ -54,8 +54,31 @@ test("whatsapp: lê texto, mídia e falha de entrega, e ignora outro número", (
 
 test("whatsapp: erro de envio não expõe telefone nem token", async (t) => {
   t.mock.method(globalThis, "fetch", async () => Response.json({ error: { code: 190, message: "token-x 5543900000001" } }, { status: 401 }));
-  await assert.rejects(sendText({ token: "token-x", phoneNumberId: "111", version: "v27.0" }, "5543900000001", "oi"), (error) => error.message === "WhatsApp 401 código 190");
+  await assert.rejects(sendText({ token: "token-x", phoneNumberId: "111", version: "v27.0" }, { phone: "5543900000001" }, "oi"), (error) => error.message === "WhatsApp 401 código 190");
 });
+
+test("whatsapp: atende quem esconde o telefone e junta a conversa quando ele aparece", (t) => withData(async () => {
+  const userId = "BR.13491208655302741918";
+  const raw = (id, from) => event([{ id, ...(from ? { from } : {}), from_user_id: userId, timestamp: "1798558116", type: "text", text: { body: "Oi" } }], { contacts: [{ user_id: userId, ...(from ? { wa_id: from } : {}), profile: { name: "Bia" } }] });
+  const { messages } = parseWebhook(raw("1"), "111");
+  assert.deepEqual([messages[0].phone, messages[0].userId, messages[0].name], ["", userId, "Bia"]);
+  const [id] = await storage.addIncoming(messages);
+  const [other] = await storage.addIncoming([{ id: "9", phone: "", userId: "BR.2", text: "Olá", at: now() }]);
+  assert.notEqual(id, other);
+
+  const bodies = [];
+  t.mock.method(globalThis, "fetch", async (_url, init) => { bodies.push(JSON.parse(init.body)); return Response.json({ messages: [{ id: "out" }] }); });
+  const config = { token: "t", phoneNumberId: "111", version: "v27.0" };
+  await sendText(config, await storage.getConversation(id), "Olá");
+  assert.equal(bodies[0].recipient, userId);
+  assert.equal("to" in bodies[0], false);
+
+  assert.deepEqual(await storage.addIncoming(parseWebhook(raw("2", "5543900000002"), "111").messages), [id]);
+  await sendText(config, await storage.getConversation(id), "Olá");
+  assert.equal(bodies[1].to, "5543900000002");
+  assert.equal("recipient" in bodies[1], false);
+  assert.deepEqual(parseWebhook(event([], { statuses: [{ status: "failed", recipient_user_id: userId, errors: [{ code: 1 }] }] }), "111").failures, [{ phone: "", userId, code: "1" }]);
+}));
 
 test("whatsapp: mensagem repetida não duplica nem gera segunda resposta", () => withData(async () => {
   const [id] = await storage.addIncoming([incoming("m1")]);

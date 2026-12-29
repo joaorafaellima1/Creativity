@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { chatPhone } from "@/lib/notify";
 import { isAdmin } from "@/lib/store/admin";
 import { listConversations } from "@/lib/store/storage";
 import { sellerEnabled } from "@/lib/whatsapp/service";
@@ -33,7 +34,7 @@ export default async function AdminWhatsappPage() {
           {chats.slice(0, 200).map((chat) => (
             <li key={chat.id}>
               <Link className="block px-4 py-3 hover:bg-blue-50/40" href={`/loja/admin/whatsapp/${chat.id}`}>
-                <span className="flex flex-wrap items-baseline justify-between gap-2"><span className="font-semibold text-ink">{chat.lead?.company || chat.lead?.name || chat.name || `+${chat.phone}`}</span><span className="text-xs text-neutral-700">{dateTime(chat.updatedAt)}</span></span>
+                <span className="flex flex-wrap items-baseline justify-between gap-2"><span className="font-semibold text-ink">{chat.lead?.company || chat.lead?.name || chat.name || chatPhone(chat)}</span><span className="text-xs text-neutral-700">{dateTime(chat.updatedAt)}</span></span>
                 {chat.attention && <span className="mt-1 block text-sm font-semibold text-amber-900">{chat.attention}</span>}
                 <span className="mt-1 block truncate text-sm text-neutral-700">{chat.mode === "pessoa" ? "Com uma pessoa. " : ""}{chat.messages.at(-1)?.text}</span>
               </Link>

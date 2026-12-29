@@ -220,7 +220,7 @@ export async function sendChatReply(_state: { error?: string; text?: string; sen
   await updateConversation(id, () => ({ mode: "pessoa" }));
   let sentId: string;
   try {
-    sentId = await sendText(config, chat.phone, text);
+    sentId = await sendText(config, chat, text);
   } catch (error) {
     console.error("[whatsapp] resposta do painel:", error instanceof Error ? error.message : "erro");
     return { error: "O WhatsApp não aceitou a mensagem. Tente de novo.", text };

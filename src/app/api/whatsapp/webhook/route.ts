@@ -1,6 +1,6 @@
 import { after, NextResponse } from "next/server";
 import { addIncoming, listConversations, updateConversation } from "@/lib/store/storage";
-import { parseWebhook, sameSecret, validMetaSignature, whatsappConfig } from "@/lib/whatsapp/cloud-api";
+import { parseWebhook, sameContact, sameSecret, validMetaSignature, whatsappConfig } from "@/lib/whatsapp/cloud-api";
 import { respond, resumeStalled } from "@/lib/whatsapp/engine";
 import { engineDeps } from "@/lib/whatsapp/service";
 
@@ -33,7 +33,7 @@ export async function POST(request: Request) {
   if (failures.length) {
     const chats = await listConversations();
     for (const failure of failures) {
-      const chat = chats.find((entry) => entry.phone === failure.phone);
+      const chat = chats.find((entry) => sameContact(entry, failure));
       if (chat) await updateConversation(chat.id, () => ({ attention: "Uma mensagem não foi entregue pelo WhatsApp.", lastError: `Entrega: código ${failure.code}` }));
     }
   }

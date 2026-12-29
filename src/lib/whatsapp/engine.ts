@@ -6,7 +6,7 @@ export type EngineDeps = {
   list(): Promise<ConversationRecord[]>;
   change(id: string, change: (chat: ConversationRecord) => Partial<ConversationRecord>): Promise<void>;
   reply(chat: ConversationRecord): Promise<string>;
-  send(phone: string, text: string): Promise<string>;
+  send(chat: ConversationRecord, text: string): Promise<string>;
   reading?(messageId: string): Promise<void>;
   alert(chat: ConversationRecord, reason: string): Promise<unknown>;
   /** Espera curta para juntar mensagens enviadas em sequência. */
@@ -71,7 +71,7 @@ async function answer(id: string, deps: EngineDeps) {
   if ((await deps.get(id))?.mode !== "ia") return;
   let sentId: string;
   try {
-    sentId = await deps.send(chat.phone, text);
+    sentId = await deps.send(chat, text);
   } catch (error) {
     return giveUp("A resposta não foi entregue pelo WhatsApp.", error instanceof Error ? error.message.slice(0, 200) : "erro");
   }

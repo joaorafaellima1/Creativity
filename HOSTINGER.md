@@ -114,7 +114,7 @@ A assistente responde pela API oficial do WhatsApp (Cloud API da Meta), com inte
 
 Antes de ligar e a cada mudança nas instruções, rode a prova de vendas em `/loja/admin/whatsapp/prova` (só precisa de `ANTHROPIC_API_KEY`) ou com `ANTHROPIC_API_KEY=... node scripts/prova-de-vendas.mjs`. Ela simula 10 clientes, confere preços e ferramentas e dá nota. Só ligue com todos os cenários aprovados.
 
-Na Meta, cadastre o webhook `https://creativity.eti.br/api/whatsapp/webhook` e assine o campo `messages`. Um número ligado só à API deixa de funcionar no aplicativo do celular: as respostas passam a ser pelo painel. O WhatsApp permite texto livre até 24 horas depois da última mensagem do cliente; depois disso, só com modelo aprovado, o que esta versão não envia.
+Na Meta, cadastre o webhook `https://creativity.eti.br/api/whatsapp/webhook` e assine o campo `messages`. Um número ligado só à API deixa de funcionar no aplicativo do celular: as respostas passam a ser pelo painel. O WhatsApp permite texto livre até 24 horas depois da última mensagem do cliente; depois disso, só com modelo aprovado, o que esta versão não envia. Quem usa nome de usuário no WhatsApp pode esconder o telefone: a conversa funciona pelo identificador da Meta, e o painel mostra "Telefone oculto" até a pessoa informar o número.
 
 ## Loja (Ingram Micro)
 
