@@ -39,9 +39,11 @@ test("fila: artes existem, ids únicos, um story por dia sem pular dia", () => {
   assert.equal(new Set(socialQueue.map((item) => item.id)).size, socialQueue.length);
   for (const item of socialQueue) {
     for (const file of item.images) assert.ok(existsSync(new URL(`../public/social/${file}`, import.meta.url)), file);
-    assert.ok(item.images.length <= (item.kind === "story" ? 1 : 10));
+    assert.ok(item.images.length >= 1 && item.images.length <= (item.kind === "post" ? 10 : 1));
+    assert.equal(Boolean(item.video), item.kind === "reels", item.id);
+    if (item.video) assert.ok(existsSync(new URL(`../public/social/${item.video}`, import.meta.url)), item.video);
     assert.ok((item.caption ?? "").length <= 2200);
-    assert.equal(Boolean(item.caption), item.kind === "post", item.id);
+    assert.equal(Boolean(item.caption), item.kind !== "story", item.id);
   }
   const days = socialQueue.filter((item) => item.kind === "story").map((item) => item.day);
   days.slice(1).forEach((day, index) => assert.equal(Date.parse(day) - Date.parse(days[index]), 86400_000, day));
@@ -65,6 +67,18 @@ test("carrossel: cria as imagens, junta na ordem e leva a legenda", () => scenar
   assert.deepEqual(log.created.at(-1), { media_type: "CAROUSEL", children: "c1,c2", caption: "Oi" });
   assert.deepEqual(log.published, ["c3"]);
 }));
+
+test("reels: envia vídeo, capa e legenda; se o vídeo demora, continua do mesmo item", () => {
+  let status = "IN_PROGRESS";
+  return scenario({ api: { status: async () => status } }, async (deps, log) => {
+    const reels = [{ id: "r", day: "2027-01-04", kind: "reels", video: "v.mp4", images: ["capa.jpg"], caption: "Oi" }];
+    assert.deepEqual(await publishDue(reels, deps), { r: "falhou" });
+    status = "FINISHED";
+    assert.deepEqual(await publishDue(reels, deps), { r: "publicado" });
+    assert.deepEqual(log.created, [{ media_type: "REELS", video_url: "https://site/v.mp4", cover_url: "https://site/capa.jpg", share_to_feed: "true", caption: "Oi" }]);
+    assert.deepEqual(log.published, ["c1"]);
+  });
+});
 
 test("oferta: preço diferente, sem preço ou sem estoque segura, avisa uma vez e sai se voltar", async () => {
   for (const found of [{ price: 10.51, inStock: true }, { price: null, inStock: true }, { price: 10.5, inStock: false }]) {
