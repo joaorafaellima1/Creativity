@@ -57,6 +57,23 @@ test("whatsapp: erro de envio não expõe telefone nem token", async (t) => {
   await assert.rejects(sendText({ token: "token-x", phoneNumberId: "111", version: "v27.0" }, { phone: "5543900000001" }, "oi"), (error) => error.message === "WhatsApp 401 código 190");
 });
 
+test("whatsapp: só repete com o nono dígito quando a Meta recusa o número sem ele", async (t) => {
+  const config = { token: "t", phoneNumberId: "111", version: "v27.0" };
+  let code = 131030;
+  const sent = [];
+  t.mock.method(globalThis, "fetch", async (_url, init) => {
+    const { to } = JSON.parse(init.body);
+    sent.push(to);
+    return to === "5543999990001" ? Response.json({ messages: [{ id: "ok" }] }) : Response.json({ error: { code } }, { status: 400 });
+  });
+  assert.equal(await sendText(config, { phone: "554399990001" }, "oi"), "ok");
+  assert.deepEqual(sent, ["554399990001", "5543999990001"]);
+  await assert.rejects(sendText(config, { phone: "554333330001" }, "oi"), /131030/);
+  code = 10;
+  await assert.rejects(sendText(config, { phone: "554399990001" }, "oi"), /código 10$/);
+  assert.equal(sent.length, 4);
+});
+
 test("whatsapp: atende quem esconde o telefone e junta a conversa quando ele aparece", (t) => withData(async () => {
   const userId = "BR.13491208655302741918";
   const raw = (id, from) => event([{ id, ...(from ? { from } : {}), from_user_id: userId, timestamp: "1798558116", type: "text", text: { body: "Oi" } }], { contacts: [{ user_id: userId, ...(from ? { wa_id: from } : {}), profile: { name: "Bia" } }] });

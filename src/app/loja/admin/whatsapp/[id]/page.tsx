@@ -6,7 +6,8 @@ import { getConversation } from "@/lib/store/storage";
 import { whatsappConfig } from "@/lib/whatsapp/cloud-api";
 import { windowOpen } from "@/lib/whatsapp/engine";
 import { sellerName } from "@/lib/whatsapp/seller";
-import { removeChat, setChatMode } from "../../actions";
+import { sellerEnabled } from "@/lib/whatsapp/service";
+import { removeChat, retryChat, setChatMode } from "../../actions";
 import { ReplyForm } from "./ReplyForm";
 
 export const dynamic = "force-dynamic";
@@ -30,6 +31,7 @@ export default async function AdminChatPage({ params }: { params: Promise<{ id: 
       <div className="mt-4 flex flex-wrap items-center gap-2">
         <p className="text-sm text-neutral-700">{human ? "Uma pessoa está atendendo." : `${sellerName} está atendendo.`}</p>
         <form action={setChatMode}><input name="id" type="hidden" value={chat.id} /><input name="mode" type="hidden" value={human ? "ia" : "pessoa"} /><button className={button} type="submit">{human ? `Devolver para ${sellerName}` : "Assumir conversa"}</button></form>
+        {!human && chat.lastError && chat.messages.at(-1)?.from === "cliente" && windowOpen(chat) && sellerEnabled() && <form action={retryChat}><input name="id" type="hidden" value={chat.id} /><button className={button} type="submit">Tentar responder de novo</button></form>}
       </div>
       <div className="mt-6 grid gap-6 lg:grid-cols-[1fr_300px]">
         <div>
