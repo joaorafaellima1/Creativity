@@ -24,9 +24,10 @@ export const isGameProduct = (product) => GAME_TERMS.test(`${product.name ?? ""}
 export function groupGameProducts(lists) {
   const seen = new Set();
   const products = lists.flat().filter((product) => {
-    const key = String(product.sku).toUpperCase();
-    if (seen.has(key) || !isGameProduct(product)) return false;
-    seen.add(key);
+    // A Ingram às vezes tem dois códigos para o mesmo item, com o mesmo nome: mostra só um.
+    const keys = [String(product.sku).toUpperCase(), String(product.name ?? "").toLowerCase().replace(/\W+/g, " ").trim()];
+    if (keys.some((key) => seen.has(key)) || !isGameProduct(product)) return false;
+    keys.forEach((key) => seen.add(key));
     return true;
   });
   return gameGroups
