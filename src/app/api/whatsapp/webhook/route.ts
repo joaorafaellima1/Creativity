@@ -1,8 +1,8 @@
 import { after, NextResponse } from "next/server";
-import { addIncoming, listConversations, updateConversation } from "@/lib/store/storage";
+import { addIncoming, listConversations } from "@/lib/store/storage";
 import { parseWebhook, sameContact, sameSecret, validMetaSignature, whatsappConfig } from "@/lib/whatsapp/cloud-api";
 import { respond, resumeStalled } from "@/lib/whatsapp/engine";
-import { engineDeps } from "@/lib/whatsapp/service";
+import { engineDeps, recordFailure } from "@/lib/whatsapp/service";
 
 export const dynamic = "force-dynamic";
 
@@ -34,7 +34,7 @@ export async function POST(request: Request) {
     const chats = await listConversations();
     for (const failure of failures) {
       const chat = chats.find((entry) => sameContact(entry, failure));
-      if (chat) await updateConversation(chat.id, () => ({ attention: "Uma mensagem não foi entregue pelo WhatsApp.", lastError: `Entrega: código ${failure.code}` }));
+      if (chat) await recordFailure(chat, failure.code, failure.id);
     }
   }
   after(async () => {

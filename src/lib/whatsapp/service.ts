@@ -1,19 +1,42 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { company } from "@/config/company";
 import { isEmail } from "@/lib/contact";
-import { chatNotice, quoteNotice, sendNotice } from "@/lib/notify";
+import { chatNotice, quoteNotice, sendNotice, type Notice } from "@/lib/notify";
 import { getCatalog, quoteSnapshot } from "@/lib/store/catalog";
 import { getCloudCatalog } from "@/lib/store/cloud-catalog";
 import { formatCnpj, isValidCnpj, normalizeState } from "@/lib/store/cnpj.mjs";
 import { addQuote, getConversation, listConversations, updateConversation, type ConversationRecord } from "@/lib/store/storage";
-import { markReading, sendText, whatsappConfig } from "@/lib/whatsapp/cloud-api";
-import type { EngineDeps } from "@/lib/whatsapp/engine";
+import { markReading, sendTemplate, sendText, whatsappConfig } from "@/lib/whatsapp/cloud-api";
+import { windowOpen, type EngineDeps } from "@/lib/whatsapp/engine";
 import { sellerReply, type SellerActions } from "@/lib/whatsapp/seller";
+import { sendTeamWhatsapp, teamPhone } from "@/lib/whatsapp/team";
 
 export const panelUrl = (id: string) => `${company.siteUrl}/loja/admin/whatsapp/${id}`;
 
 /** A assistente só responde com WHATSAPP_SELLER=on e as chaves da Meta e da Anthropic preenchidas. */
 export const sellerEnabled = () => process.env.WHATSAPP_SELLER?.trim() === "on" && Boolean(whatsappConfig() && process.env.ANTHROPIC_API_KEY?.trim());
+
+/** Avisa a equipe por e-mail e por WhatsApp; cada canal só funciona se estiver configurado. Nunca lança erro. */
+export async function notifyTeam(notice: Notice) {
+  const config = whatsappConfig();
+  await Promise.all([
+    sendNotice(notice),
+    config && sendTeamWhatsapp(notice, {
+      to: process.env.WHATSAPP_NOTIFY_TO,
+      list: listConversations,
+      windowOpen,
+      text: (to, text) => sendText(config, to, text),
+      template: (to, values) => sendTemplate(config, to, values),
+    }),
+  ]);
+}
+
+/** Guarda a falha de entrega e avisa a equipe, menos quando quem não recebeu foi a própria equipe. */
+export async function recordFailure(chat: ConversationRecord, code: string, messageId?: string) {
+  const reason = "Uma mensagem não foi entregue pelo WhatsApp.";
+  await updateConversation(chat.id, (current) => ({ attention: reason, lastError: `Entrega: código ${code}`, ...(messageId ? { undelivered: [...new Set([...(current.undelivered ?? []), messageId])].slice(-50) } : {}) }));
+  if (teamPhone(chat.phone) !== teamPhone(process.env.WHATSAPP_NOTIFY_TO)) await notifyTeam(chatNotice(chat, reason, panelUrl(chat.id)));
+}
 
 const limit = (value: string | undefined, fallback: number) => {
   const number = Number(value);
@@ -25,7 +48,7 @@ const done = (chat: ConversationRecord, text: string) => ({ log: [...(chat.log ?
 async function flag(id: string, reason: string) {
   await updateConversation(id, (chat) => ({ attention: reason, ...done(chat, `Equipe avisada. ${reason}`) }));
   const chat = await getConversation(id);
-  if (chat) await sendNotice(chatNotice(chat, reason, panelUrl(id)));
+  if (chat) await notifyTeam(chatNotice(chat, reason, panelUrl(id)));
 }
 
 function actionsFor(id: string): SellerActions {
@@ -76,7 +99,7 @@ function actionsFor(id: string): SellerActions {
         lines,
       });
       await updateConversation(id, (current) => ({ quotes: [...(current.quotes ?? []), quote.number], ...done(current, `Orçamento ${quote.number} criado`), lead: { ...current.lead, name: input.name, company: input.company, email: input.email, stage: "orcamento" } }));
-      await sendNotice(quoteNotice(quote, `${company.siteUrl}/loja/admin/orcamentos/${quote.id}`));
+      await notifyTeam(quoteNotice(quote, `${company.siteUrl}/loja/admin/orcamentos/${quote.id}`));
       return { number: quote.number, total: Math.round(lines.reduce((sum, line) => sum + line.price! * line.quantity, 0) * 100) / 100 };
     },
     async saveLead(lead) {
@@ -100,7 +123,7 @@ export function engineDeps(): EngineDeps | undefined {
     reply: (chat: ConversationRecord) => sellerReply(chat, actionsFor(chat.id), { client, model: process.env.WHATSAPP_MODEL?.trim() }),
     send: (chat, text) => sendText(config, chat, text),
     reading: (messageId) => markReading(config, messageId),
-    alert: (chat, reason) => sendNotice(chatNotice(chat, reason, panelUrl(chat.id))),
+    alert: (chat, reason) => notifyTeam(chatNotice(chat, reason, panelUrl(chat.id))),
     waitMs: 4_000,
     chatLimit: limit(process.env.WHATSAPP_CHAT_LIMIT, 40),
     dailyLimit: limit(process.env.WHATSAPP_DAILY_LIMIT, 300),

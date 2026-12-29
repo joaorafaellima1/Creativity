@@ -193,9 +193,9 @@ function sellerTools(actions: SellerActions) {
   ];
 }
 
-/** Últimas mensagens da conversa. A API exige que a primeira seja do cliente. */
+/** Últimas mensagens da conversa, sem as que o cliente não recebeu. A API exige que a primeira seja do cliente. */
 export function chatHistory(chat: ConversationRecord): Anthropic.Beta.BetaMessageParam[] {
-  const recent = chat.messages.slice(-40);
+  const recent = chat.messages.filter((message) => !chat.undelivered?.includes(message.id)).slice(-40);
   const first = recent.findIndex((message) => message.from === "cliente");
   return first < 0 ? [] : recent.slice(first).map((message) => ({ role: message.from === "cliente" ? "user" : "assistant", content: message.text }));
 }

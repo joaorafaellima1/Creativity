@@ -8,6 +8,7 @@ import { parseWebhook, sendText, validMetaSignature, whatsappConfig } from "../s
 import { apology, isPending, respond, resumeStalled, windowOpen } from "../src/lib/whatsapp/engine.ts";
 import { chatHistory, sellerReply } from "../src/lib/whatsapp/seller.ts";
 import { chatNotice } from "../src/lib/notify.ts";
+import { sendTeamWhatsapp, teamPhone } from "../src/lib/whatsapp/team.ts";
 import * as storage from "../src/lib/store/storage.ts";
 
 const now = () => new Date().toISOString();
@@ -249,4 +250,34 @@ test("vendedora recebe o que já fez, para não se contradizer sobre avisos à e
   const { client, requests } = fakeClient([[[{ type: "text", text: "ok" }], "end_turn"]]);
   await sellerReply({ ...chat, log: [{ at: now(), text: "Equipe avisada. Falar com uma pessoa: desconto" }] }, {}, { client });
   assert.match(requests[0].system[1].text, /Já feito nesta conversa: Equipe avisada\. Falar com uma pessoa: desconto/);
+});
+
+test("aviso à equipe: texto dentro das 24 horas, modelo fora, e nunca lança erro", async (t) => {
+  t.mock.method(console, "error", () => {});
+  assert.equal(teamPhone("(43) 99999-0001"), "554399990001");
+  assert.equal(teamPhone("5543999990001"), "554399990001");
+  assert.equal(teamPhone("554399990001"), "554399990001");
+  const chat = (at) => ({ id: "c", phone: "554399990001", createdAt: at, updatedAt: at, mode: "ia", messages: [{ id: "1", at, from: "cliente", text: "Oi" }] });
+  const client = { ...chat(now()), phone: "5511900000002", name: "Ana\nMaria", lead: { company: "Acme", summary: "Quer\n\n    painel" } };
+  const notice = chatNotice(client, "Reunião pedida: terça", "https://example.com/painel");
+  const run = async (chats, over = {}) => {
+    const out = [];
+    const ok = await sendTeamWhatsapp(notice, { to: "43999990001", list: async () => chats, windowOpen, text: async (to, text) => out.push(["texto", to.phone, text]), template: async (to, values) => out.push(["modelo", to.phone, values]), ...over });
+    return { ok, out };
+  };
+  const inside = await run([chat(now())]);
+  assert.deepEqual(inside.out[0].slice(0, 2), ["texto", "554399990001"]);
+  assert.match(inside.out[0][2], /Reunião pedida: terça[\s\S]*Ana Maria, Acme[\s\S]*Quer painel[\s\S]*example\.com\/painel/);
+  const outside = await run([chat(new Date(Date.now() - 25 * 3_600_000).toISOString())]);
+  assert.deepEqual(outside.out, [["modelo", "554399990001", ["Ana Maria, Acme, +5511900000002", "Reunião pedida: terça"]]]);
+  assert.equal((await run([])).out[0][0], "modelo");
+  assert.deepEqual(await run([], { to: "" }), { ok: false, out: [] });
+  assert.equal((await run([], { template: async () => { throw new Error("x"); } })).ok, false);
+});
+
+test("mensagem não entregue não conta como já dita ao cliente", () => {
+  const messages = [{ id: "1", at: now(), from: "cliente", text: "Oi" }, { id: "2", at: now(), from: "ia", text: "Oi, aqui é a Cris" }, { id: "3", at: now(), from: "cliente", text: "Oi?" }];
+  assert.equal(chatHistory({ messages }).length, 3);
+  assert.deepEqual(chatHistory({ messages, undelivered: ["2"] }).map((entry) => entry.role), ["user", "user"]);
+  assert.equal(parseWebhook(event([], { statuses: [{ id: "2", status: "failed", recipient_id: "5543900000001", errors: [{ code: 1 }] }] }), "111").failures[0].id, "2");
 });
