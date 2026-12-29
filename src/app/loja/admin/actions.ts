@@ -10,7 +10,9 @@ import { prettyBrand, prettyName } from "@/lib/store/text.mjs";
 import { getCloudConfig } from "@/lib/store/cloud";
 import { customerPayload, orderPayload } from "@/lib/store/cloud-order.mjs";
 import { cloudErrorText, cloudOrderDraft, cloudOrdersEnabled, createCloudCustomer, createCloudOrder, estimateCloudOrder, findCloudCustomer, getCloudOrder } from "@/lib/store/cloud-orders";
-import { addProposal, type ContactStatus, contactStatusLabel, getQuote, type QuoteStatus, saveUploadedImage, setManualImage, updateCloudOrder, updateContactStatus, updateQuote } from "@/lib/store/storage";
+import { addProposal, type ContactStatus, contactStatusLabel, deleteConversation, getConversation, getQuote, type QuoteStatus, saveUploadedImage, setManualImage, updateCloudOrder, updateContactStatus, updateConversation, updateQuote } from "@/lib/store/storage";
+import { sendText, whatsappConfig } from "@/lib/whatsapp/cloud-api";
+import { lastClient, windowOpen } from "@/lib/whatsapp/engine";
 
 let failures: number[] = [];
 
@@ -190,4 +192,44 @@ export async function refreshCloudOrder(data: FormData) {
     await updateCloudOrder(id, { lastError: cloudErrorText(error) }, `Erro ao consultar: ${cloudErrorText(error)}`);
   }
   redirect(`/loja/admin/orcamentos/${id}`);
+}
+
+/** Assume a conversa do WhatsApp ou devolve para a assistente. */
+export async function setChatMode(data: FormData) {
+  if (!(await isAdmin())) redirect("/loja/admin");
+  const id = String(data.get("id") ?? "");
+  const mode = data.get("mode") === "ia" ? ("ia" as const) : ("pessoa" as const);
+  // Ao devolver, a assistente espera a próxima mensagem do cliente em vez de responder às antigas.
+  await updateConversation(id, (chat) => ({ mode, attention: undefined, ...(mode === "ia" ? { answeredId: lastClient(chat)?.id } : {}) }));
+  revalidatePath("/loja/admin", "layout");
+}
+
+export async function sendChatReply(_state: { error?: string; text?: string; sentAt?: string } | undefined, data: FormData): Promise<{ error?: string; text?: string; sentAt?: string }> {
+  if (!(await isAdmin())) return { error: "Sessão expirada. Entre de novo." };
+  const id = String(data.get("id") ?? "");
+  const text = String(data.get("text") ?? "").trim().slice(0, 4000);
+  const config = whatsappConfig();
+  const chat = await getConversation(id);
+  if (!config || !chat || !text) return { error: "Escreva uma mensagem.", text };
+  if (!windowOpen(chat)) return { error: "Passaram 24 horas desde a última mensagem do cliente.", text };
+  // Pausa a assistente antes do envio, para as duas respostas não se cruzarem.
+  await updateConversation(id, () => ({ mode: "pessoa" }));
+  let sentId: string;
+  try {
+    sentId = await sendText(config, chat.phone, text);
+  } catch (error) {
+    console.error("[whatsapp] resposta do painel:", error instanceof Error ? error.message : "erro");
+    return { error: "O WhatsApp não aceitou a mensagem. Tente de novo.", text };
+  }
+  const at = new Date().toISOString();
+  await updateConversation(id, (current) => ({ messages: [...current.messages, { id: sentId, at, from: "pessoa" as const, text }], answeredId: lastClient(current)?.id, attention: undefined, updatedAt: at }));
+  revalidatePath("/loja/admin", "layout");
+  return { sentAt: at };
+}
+
+export async function removeChat(data: FormData) {
+  if (!(await isAdmin())) redirect("/loja/admin");
+  if (data.get("confirm") === "sim") await deleteConversation(String(data.get("id") ?? ""));
+  revalidatePath("/loja/admin", "layout");
+  redirect("/loja/admin/whatsapp");
 }

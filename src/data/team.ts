@@ -16,6 +16,5 @@ export type TeamMember = {
  */
 export const team: TeamMember[] = [
   { name: "Eliara Caroline", role: "Administração e Financeiro", bio: "Cuida de contratos, faturamento e da rotina administrativa, para que cada projeto tenha escopo, prazos e pagamentos claros desde o início." },
-  { name: "Eliezer Almeida", role: "Comercial", bio: "É o primeiro contato das empresas com a Creativity. Entende o cenário de cada cliente e organiza a proposta junto com a equipe técnica." },
   { name: "Equipe técnica", role: "Desenvolvedores e analistas", bio: "Analistas de sistemas, desenvolvedores e suporte técnico que levantam requisitos, desenham e implantam as soluções de dados, integrações e automação.", group: true },
 ];

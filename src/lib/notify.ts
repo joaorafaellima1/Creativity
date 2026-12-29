@@ -1,5 +1,5 @@
 import type { ContactInput } from "@/lib/contact";
-import type { QuoteRecord } from "@/lib/store/storage";
+import type { ConversationRecord, QuoteRecord } from "@/lib/store/storage";
 
 /**
  * Aviso por e-mail pelo Microsoft Graph (aplicativo com client credentials e sendMail).
@@ -47,6 +47,14 @@ export function quoteNotice(quote: QuoteRecord, panelUrl: string): Notice {
     subject: oneLine(`Novo orçamento ${quote.number}: ${customer.company}`),
     html: `<p>Novo pedido de orçamento pela loja.</p>${table([["Número", quote.number], ["Empresa", customer.company], ["CNPJ", customer.cnpj], ["Nome", customer.name], ["E-mail", customer.email], ["Telefone", customer.phone], ["Cidade", customer.city], ["Itens", items], ["Observações", customer.notes]])}${panelLink(panelUrl)}`,
     replyTo: customer.email,
+  };
+}
+
+export function chatNotice(chat: ConversationRecord, reason: string, panelUrl: string): Notice {
+  const { lead } = chat;
+  return {
+    subject: oneLine(`WhatsApp: ${lead?.company || lead?.name || chat.name || `+${chat.phone}`}`),
+    html: `<p>${escapeHtml(reason)}</p>${table([["Telefone", `+${chat.phone}`], ["Nome", lead?.name || chat.name], ["Empresa", lead?.company], ["E-mail", lead?.email], ["Necessidade", lead?.need], ["Reunião pedida", lead?.meeting], ["Resumo", lead?.summary]])}${panelLink(panelUrl)}`,
   };
 }
 
