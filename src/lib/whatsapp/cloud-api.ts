@@ -24,11 +24,13 @@ export const sameSecret = (a: string, b: string) => {
   return left.length === right.length && timingSafeEqual(left, right);
 };
 
-export type Incoming = { id: string; phone: string; name?: string; text: string; at: string };
-export type DeliveryFailure = { phone: string; code: string };
+/** Quem usa nome de usuário no WhatsApp pode esconder o telefone: aí a Meta manda só o `userId` e `phone` fica vazio. */
+export type Contact = { phone: string; userId?: string };
+export type Incoming = Contact & { id: string; name?: string; text: string; at: string };
+export type DeliveryFailure = Contact & { code: string };
 
 type RawMessage = {
-  id?: string; from?: string; timestamp?: string; type?: string;
+  id?: string; from?: string; from_user_id?: string; timestamp?: string; type?: string;
   text?: { body?: string };
   button?: { text?: string };
   interactive?: { button_reply?: { title?: string }; list_reply?: { title?: string } };
@@ -36,9 +38,9 @@ type RawMessage = {
 };
 type RawValue = {
   metadata?: { phone_number_id?: string };
-  contacts?: { wa_id?: string; profile?: { name?: string } }[];
+  contacts?: { wa_id?: string; user_id?: string; profile?: { name?: string } }[];
   messages?: RawMessage[];
-  statuses?: { status?: string; recipient_id?: string; errors?: { code?: number }[] }[];
+  statuses?: { status?: string; recipient_id?: string; recipient_user_id?: string; errors?: { code?: number }[] }[];
 };
 
 const mediaLabel: Record<string, string> = { audio: "áudio", image: "imagem", video: "vídeo", document: "documento", sticker: "figurinha", location: "localização", contacts: "contato" };
@@ -53,6 +55,9 @@ function messageText(message: RawMessage) {
   return `[O cliente enviou ${label}, que não pode ser aberto aqui]${caption ? ` ${caption}` : ""}`;
 }
 
+const digits = (value?: string) => String(value ?? "").replace(/\D/g, "");
+export const sameContact = (a: Contact, b: Contact) => Boolean((a.userId && a.userId === b.userId) || (a.phone && a.phone === b.phone));
+
 /** Lê o aviso da Meta. Só aceita eventos do número configurado. */
 export function parseWebhook(payload: unknown, phoneNumberId: string) {
   const messages: Incoming[] = [];
@@ -62,20 +67,23 @@ export function parseWebhook(payload: unknown, phoneNumberId: string) {
     const value = change?.value;
     if (change?.field !== "messages" || value?.metadata?.phone_number_id !== phoneNumberId) continue;
     for (const message of value.messages ?? []) {
-      const phone = String(message.from ?? "").replace(/\D/g, "");
+      const phone = digits(message.from);
+      const userId = message.from_user_id || undefined;
       const text = messageText(message).trim().slice(0, 4000);
-      if (!message.id || !phone || !text) continue;
+      if (!message.id || !(phone || userId) || !text) continue;
       const seconds = Number(message.timestamp);
       messages.push({
         id: message.id,
         phone,
-        name: value.contacts?.find((contact) => contact.wa_id === message.from)?.profile?.name?.replace(/\p{Cc}+/gu, " ").trim().slice(0, 100) || undefined,
+        ...(userId ? { userId } : {}),
+        name: value.contacts?.find((contact) => (phone && digits(contact.wa_id) === phone) || (userId && contact.user_id === userId))?.profile?.name?.replace(/\p{Cc}+/gu, " ").trim().slice(0, 100) || undefined,
         text,
         at: new Date(seconds > 0 ? seconds * 1000 : Date.now()).toISOString(),
       });
     }
     for (const status of value.statuses ?? []) {
-      if (status.status === "failed" && status.recipient_id) failures.push({ phone: status.recipient_id.replace(/\D/g, ""), code: String(status.errors?.[0]?.code ?? "sem código") });
+      if (status.status !== "failed" || !(status.recipient_id || status.recipient_user_id)) continue;
+      failures.push({ phone: digits(status.recipient_id), ...(status.recipient_user_id ? { userId: status.recipient_user_id } : {}), code: String(status.errors?.[0]?.code ?? "sem código") });
     }
   }
   return { messages, failures };
@@ -96,8 +104,8 @@ async function call(config: WhatsappConfig, body: Record<string, unknown>) {
 }
 
 /** O limite do WhatsApp é de 4.096 caracteres por mensagem. */
-export async function sendText(config: WhatsappConfig, to: string, text: string) {
-  const data = await call(config, { recipient_type: "individual", to, type: "text", text: { body: text.slice(0, 4000), preview_url: false } });
+export async function sendText(config: WhatsappConfig, to: Contact, text: string) {
+  const data = await call(config, { recipient_type: "individual", ...(to.phone ? { to: to.phone } : { recipient: to.userId }), type: "text", text: { body: text.slice(0, 4000), preview_url: false } });
   return data?.messages?.[0]?.id ?? crypto.randomUUID();
 }
 

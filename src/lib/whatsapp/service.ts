@@ -72,7 +72,7 @@ function actionsFor(id: string): SellerActions {
       const quote = await addQuote({
         channel: "whatsapp-ia",
         state,
-        customer: { name: input.name, company: input.company, cnpj: formatCnpj(input.cnpj), email: input.email, phone: `+${chat.phone}` },
+        customer: { name: input.name, company: input.company, cnpj: formatCnpj(input.cnpj), email: input.email, phone: chat.phone ? `+${chat.phone}` : chat.lead?.phone },
         lines,
       });
       await updateConversation(id, (current) => ({ quotes: [...(current.quotes ?? []), quote.number], ...done(current, `Orçamento ${quote.number} criado`), lead: { ...current.lead, name: input.name, company: input.company, email: input.email, stage: "orcamento" } }));
@@ -98,7 +98,7 @@ export function engineDeps(): EngineDeps | undefined {
     list: listConversations,
     change: updateConversation,
     reply: (chat: ConversationRecord) => sellerReply(chat, actionsFor(chat.id), { client, model: process.env.WHATSAPP_MODEL?.trim() }),
-    send: (phone, text) => sendText(config, phone, text),
+    send: (chat, text) => sendText(config, chat, text),
     reading: (messageId) => markReading(config, messageId),
     alert: (chat, reason) => sendNotice(chatNotice(chat, reason, panelUrl(chat.id))),
     waitMs: 4_000,

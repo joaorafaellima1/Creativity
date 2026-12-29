@@ -185,11 +185,13 @@ export function addProposal(input: Omit<ProposalRecord, "id" | "createdAt">) {
 
 /** Conversa do WhatsApp atendida pela vendedora automática. */
 export type ChatMessage = { id: string; at: string; from: "cliente" | "ia" | "pessoa"; text: string };
-export type ChatLead = { name?: string; company?: string; email?: string; need?: string; summary?: string; stage?: string; meeting?: string };
+export type ChatLead = { name?: string; phone?: string; company?: string; email?: string; need?: string; summary?: string; stage?: string; meeting?: string };
 export type ConversationRecord = {
   id: string;
-  /** Número do cliente, só dígitos, como a Meta envia. */
+  /** Número do cliente, só dígitos, como a Meta envia. Vazio quando a pessoa esconde o telefone. */
   phone: string;
+  /** Identificador do cliente para esta empresa na Meta. */
+  userId?: string;
   name?: string;
   createdAt: string;
   updatedAt: string;
@@ -220,19 +222,21 @@ export async function getConversation(id: string) {
 }
 
 /** Grava as mensagens recebidas e devolve as conversas que mudaram. Mensagem repetida pela Meta é ignorada. */
-export function addIncoming(incoming: { id: string; phone: string; name?: string; text: string; at: string }[]) {
+export function addIncoming(incoming: { id: string; phone: string; userId?: string; name?: string; text: string; at: string }[]) {
   return update(CHATS, [] as ConversationRecord[], (current) => {
     // Conversas paradas há mais de um ano são apagadas.
     const limit = new Date(Date.now() - CHAT_DAYS * 86_400_000).toISOString();
     const chats = current.filter((chat) => chat.updatedAt > limit);
     const changed = new Set<string>();
     for (const message of incoming) {
-      let chat = chats.find((entry) => entry.phone === message.phone);
+      let chat = chats.find((entry) => (message.userId && entry.userId === message.userId) || (message.phone && entry.phone === message.phone));
       if (chat?.messages.some((entry) => entry.id === message.id)) continue;
       if (!chat) {
         chat = { id: crypto.randomUUID(), phone: message.phone, createdAt: message.at, updatedAt: message.at, mode: "ia", messages: [] };
         chats.push(chat);
       }
+      chat.phone = message.phone || chat.phone;
+      chat.userId = message.userId ?? chat.userId;
       chat.name = message.name ?? chat.name;
       chat.messages = [...chat.messages, { id: message.id, at: message.at, from: "cliente" as const, text: message.text }].slice(-300);
       if (message.at > chat.updatedAt) chat.updatedAt = message.at;

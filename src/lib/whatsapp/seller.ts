@@ -135,6 +135,7 @@ function sellerTools(actions: SellerActions) {
           nome: { type: "string" },
           empresa: { type: "string" },
           email: { type: "string" },
+          telefone: { type: "string", description: "Telefone com DDD, só se o cliente informar." },
           necessidade: { type: "string", description: "O que o cliente quer resolver ou comprar, em uma frase." },
           resumo: { type: "string", description: "Resumo da conversa para quem for assumir." },
           etapa: { type: "string", enum: ["conversando", "qualificado", "reuniao_pedida", "orcamento", "sem_interesse"] },
@@ -146,7 +147,7 @@ function sellerTools(actions: SellerActions) {
       run: async (input) => {
         const data = input as Record<string, unknown>;
         await actions.saveLead({
-          name: optional(data.nome, 100), company: optional(data.empresa, 120), email: optional(data.email, 254), need: optional(data.necessidade, 300),
+          name: optional(data.nome, 100), company: optional(data.empresa, 120), email: optional(data.email, 254), phone: optional(data.telefone, 30), need: optional(data.necessidade, 300),
           summary: optional(data.resumo, 1000), stage: optional(data.etapa, 30), meeting: optional(data.reuniao, 120),
         });
         return data.reuniao ? "Registrado. A equipe foi avisada e vai confirmar o horário." : "Registrado.";
@@ -201,7 +202,7 @@ export function chatHistory(chat: ConversationRecord): Anthropic.Beta.BetaMessag
 
 function situation(chat: ConversationRecord, now: Date) {
   const date = new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo", dateStyle: "full", timeStyle: "short" }).format(now);
-  return `Agora: ${date} (horário de Brasília).\nDados já registrados desta conversa, informados pelo cliente: ${JSON.stringify({ perfil: chat.name, ...chat.lead, orcamentos: chat.quotes })}\nJá feito nesta conversa: ${chat.log?.length ? chat.log.slice(-20).map((entry) => entry.text).join(" | ") : "nada ainda"}`;
+  return `Agora: ${date} (horário de Brasília).\nDados já registrados desta conversa, informados pelo cliente: ${JSON.stringify({ perfil: chat.name, ...chat.lead, orcamentos: chat.quotes })}\nJá feito nesta conversa: ${chat.log?.length ? chat.log.slice(-20).map((entry) => entry.text).join(" | ") : "nada ainda"}${chat.phone || chat.lead?.phone ? "" : "\nO WhatsApp não mostrou o telefone desta pessoa. Se ela pedir ligação, reunião por telefone ou orçamento, pergunte o número com DDD e grave com registrar_oportunidade."}`;
 }
 
 export type SellerOptions = { client: Anthropic; model?: string; now?: Date };
