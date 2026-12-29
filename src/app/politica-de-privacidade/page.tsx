@@ -7,6 +7,7 @@ export const metadata: Metadata = createMetadata({ title: "Política de Privacid
 const sections = [
   ["1. Controladora", `A ${company.legalName}, marca ${company.brandName}, é responsável pelos dados pessoais enviados voluntariamente pelos visitantes nos canais deste site.`],
   ["2. Dados tratados", "O formulário pode tratar nome, empresa, e-mail, telefone, interesse e a mensagem informada. As respostas do diagnóstico e os valores da calculadora ficam no navegador até que você decida compartilhar o resultado."],
+  ["Atendimento pelo WhatsApp", "O primeiro atendimento pelo WhatsApp é feito por uma assistente virtual com inteligência artificial. Tratamos o número, o nome do perfil, as mensagens e os dados que você informar. As mensagens passam pela Meta (WhatsApp) e pela Anthropic (inteligência artificial), que podem processá-las fora do Brasil. Você pode pedir para falar com uma pessoa a qualquer momento. As conversas são apagadas do nosso painel após 12 meses sem mensagens."],
   ["3. Finalidades", "Os dados são usados para responder à sua solicitação, entender o contexto comercial, organizar a conversa inicial e cumprir obrigações aplicáveis."],
   ["4. Base e consentimento", "O envio do formulário depende de consentimento explícito. O visitante pode optar pelo WhatsApp, sujeito às políticas da plataforma."],
   ["5. Compartilhamento", "Dados podem ser processados por fornecedores de hospedagem, formulário, comunicação e medição estritamente necessários à operação. Não há venda de dados pessoais."],

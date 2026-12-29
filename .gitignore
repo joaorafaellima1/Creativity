@@ -45,3 +45,6 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# resultado da prova de vendas do WhatsApp
+/prova-de-vendas.json

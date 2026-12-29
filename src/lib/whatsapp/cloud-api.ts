@@ -1,0 +1,107 @@
+import { createHmac, timingSafeEqual } from "node:crypto";
+
+/** API oficial do WhatsApp (Cloud API da Meta): configuração, assinatura, leitura dos avisos e envio. */
+type Env = Record<string, string | undefined>;
+export type WhatsappConfig = { token: string; phoneNumberId: string; version: string };
+
+export function whatsappConfig(env: Env = process.env): WhatsappConfig | undefined {
+  const token = env.WHATSAPP_ACCESS_TOKEN?.trim();
+  const phoneNumberId = env.WHATSAPP_PHONE_NUMBER_ID?.trim();
+  return token && phoneNumberId ? { token, phoneNumberId, version: env.WHATSAPP_API_VERSION?.trim() || "v27.0" } : undefined;
+}
+
+/** A Meta assina o corpo com HMAC-SHA256 usando a chave secreta do aplicativo. */
+export function validMetaSignature(header: string | null, secret: string, raw: Buffer) {
+  if (!header?.startsWith("sha256=")) return false;
+  const expected = Buffer.from(createHmac("sha256", secret).update(raw).digest("hex"));
+  const received = Buffer.from(header.slice(7));
+  return expected.length === received.length && timingSafeEqual(expected, received);
+}
+
+export const sameSecret = (a: string, b: string) => {
+  const left = Buffer.from(a);
+  const right = Buffer.from(b);
+  return left.length === right.length && timingSafeEqual(left, right);
+};
+
+export type Incoming = { id: string; phone: string; name?: string; text: string; at: string };
+export type DeliveryFailure = { phone: string; code: string };
+
+type RawMessage = {
+  id?: string; from?: string; timestamp?: string; type?: string;
+  text?: { body?: string };
+  button?: { text?: string };
+  interactive?: { button_reply?: { title?: string }; list_reply?: { title?: string } };
+  image?: { caption?: string }; video?: { caption?: string }; document?: { caption?: string; filename?: string };
+};
+type RawValue = {
+  metadata?: { phone_number_id?: string };
+  contacts?: { wa_id?: string; profile?: { name?: string } }[];
+  messages?: RawMessage[];
+  statuses?: { status?: string; recipient_id?: string; errors?: { code?: number }[] }[];
+};
+
+const mediaLabel: Record<string, string> = { audio: "áudio", image: "imagem", video: "vídeo", document: "documento", sticker: "figurinha", location: "localização", contacts: "contato" };
+
+function messageText(message: RawMessage) {
+  if (message.type === "text") return message.text?.body ?? "";
+  if (message.type === "button") return message.button?.text ?? "";
+  if (message.type === "interactive") return message.interactive?.button_reply?.title ?? message.interactive?.list_reply?.title ?? "";
+  const label = mediaLabel[message.type ?? ""];
+  if (!label) return "";
+  const caption = message.image?.caption ?? message.video?.caption ?? message.document?.caption ?? message.document?.filename;
+  return `[O cliente enviou ${label}, que não pode ser aberto aqui]${caption ? ` ${caption}` : ""}`;
+}
+
+/** Lê o aviso da Meta. Só aceita eventos do número configurado. */
+export function parseWebhook(payload: unknown, phoneNumberId: string) {
+  const messages: Incoming[] = [];
+  const failures: DeliveryFailure[] = [];
+  const entries = (payload as { entry?: { changes?: { field?: string; value?: RawValue }[] }[] } | null)?.entry;
+  for (const change of (Array.isArray(entries) ? entries : []).flatMap((entry) => entry?.changes ?? [])) {
+    const value = change?.value;
+    if (change?.field !== "messages" || value?.metadata?.phone_number_id !== phoneNumberId) continue;
+    for (const message of value.messages ?? []) {
+      const phone = String(message.from ?? "").replace(/\D/g, "");
+      const text = messageText(message).trim().slice(0, 4000);
+      if (!message.id || !phone || !text) continue;
+      const seconds = Number(message.timestamp);
+      messages.push({
+        id: message.id,
+        phone,
+        name: value.contacts?.find((contact) => contact.wa_id === message.from)?.profile?.name?.replace(/\p{Cc}+/gu, " ").trim().slice(0, 100) || undefined,
+        text,
+        at: new Date(seconds > 0 ? seconds * 1000 : Date.now()).toISOString(),
+      });
+    }
+    for (const status of value.statuses ?? []) {
+      if (status.status === "failed" && status.recipient_id) failures.push({ phone: status.recipient_id.replace(/\D/g, ""), code: String(status.errors?.[0]?.code ?? "sem código") });
+    }
+  }
+  return { messages, failures };
+}
+
+async function call(config: WhatsappConfig, body: Record<string, unknown>) {
+  const response = await fetch(`https://graph.facebook.com/${config.version}/${encodeURIComponent(config.phoneNumberId)}/messages`, {
+    method: "POST",
+    headers: { Authorization: `Bearer ${config.token}`, "Content-Type": "application/json" },
+    body: JSON.stringify({ messaging_product: "whatsapp", ...body }),
+    cache: "no-store",
+    signal: AbortSignal.timeout(15_000),
+  });
+  const data = (await response.json().catch(() => undefined)) as { messages?: { id?: string }[]; error?: { code?: number } } | undefined;
+  // Só o código: a mensagem de erro da Meta pode repetir o telefone do cliente.
+  if (!response.ok) throw new Error(`WhatsApp ${response.status} código ${data?.error?.code ?? "?"}`);
+  return data;
+}
+
+/** O limite do WhatsApp é de 4.096 caracteres por mensagem. */
+export async function sendText(config: WhatsappConfig, to: string, text: string) {
+  const data = await call(config, { recipient_type: "individual", to, type: "text", text: { body: text.slice(0, 4000), preview_url: false } });
+  return data?.messages?.[0]?.id ?? crypto.randomUUID();
+}
+
+/** Marca como lida e mostra "digitando". Falha aqui não atrapalha a resposta. */
+export async function markReading(config: WhatsappConfig, messageId: string) {
+  await call(config, { status: "read", message_id: messageId, typing_indicator: { type: "text" } }).catch(() => undefined);
+}

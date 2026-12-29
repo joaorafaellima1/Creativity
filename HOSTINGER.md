@@ -63,6 +63,17 @@ NOTIFY_CLIENT_SECRET=
 NOTIFY_FROM=
 NOTIFY_TO=
 
+# Vendedora automática no WhatsApp (ver seção abaixo)
+WHATSAPP_SELLER=
+WHATSAPP_ACCESS_TOKEN=
+WHATSAPP_PHONE_NUMBER_ID=
+WHATSAPP_APP_SECRET=
+WHATSAPP_VERIFY_TOKEN=
+ANTHROPIC_API_KEY=
+WHATSAPP_MODEL=
+WHATSAPP_CHAT_LIMIT=
+WHATSAPP_DAILY_LIMIT=
+
 # Assinaturas de nuvem (Ingram Cloud Marketplace API)
 INGRAM_CLOUD_API_URL=
 INGRAM_CLOUD_USERNAME=
@@ -88,6 +99,22 @@ A cada contato ou orçamento novo, o site pode enviar um e-mail para a equipe. O
 O aplicativo precisa da permissão de aplicativo `Mail.Send` ([sendMail](https://learn.microsoft.com/en-us/graph/api/user-sendmail?view=graph-rest-1.0)). Concedida no Entra, ela permite enviar como qualquer caixa da empresa. Para limitar à caixa de `NOTIFY_FROM`, conceda a função `Application Mail.Send` com escopo no Exchange Online e não dê o consentimento de `Mail.Send` no Entra, porque as duas permissões se somam ([RBAC para aplicativos](https://learn.microsoft.com/en-us/exchange/permissions-exo/application-rbac)). A mudança pode levar de 30 minutos a 2 horas para valer.
 
 O segredo do aplicativo tem validade: anote a data e troque antes de vencer. Se o aviso falhar, o contato continua gravado e os registros do servidor mostram uma linha que começa com `[aviso]`, só com o código do erro.
+
+## Vendedora automática no WhatsApp
+
+A assistente responde pela API oficial do WhatsApp (Cloud API da Meta), com inteligência artificial da Anthropic. Ela busca produtos, registra a oportunidade, cria orçamento da loja, anota pedido de reunião e chama uma pessoa. As conversas ficam em `STORE_DATA_DIR/conversas-whatsapp.json` e aparecem em `/loja/admin/whatsapp`, onde dá para assumir a conversa e responder. O nome dela e o da pessoa de contato ficam em `src/lib/whatsapp/seller.ts`.
+
+- `WHATSAPP_SELLER`: `on` liga as respostas. Com qualquer outro valor, as mensagens são só gravadas.
+- `WHATSAPP_ACCESS_TOKEN` e `WHATSAPP_PHONE_NUMBER_ID`: token permanente (usuário do sistema, permissão `whatsapp_business_messaging`) e identificador do número, no painel da Meta.
+- `WHATSAPP_APP_SECRET`: chave secreta do aplicativo da Meta. Confere a assinatura de cada aviso; sem ela, a rota responde 404.
+- `WHATSAPP_VERIFY_TOKEN`: texto livre, igual ao cadastrado no webhook da Meta.
+- `ANTHROPIC_API_KEY`: chave da conta em platform.claude.com. O uso é cobrado à parte do plano do Claude; defina um limite mensal lá.
+- `WHATSAPP_MODEL` (opcional): modelo da IA. O padrão é `claude-opus-5-6`, que exige retenção de dados de 30 dias na Anthropic.
+- `WHATSAPP_CHAT_LIMIT` e `WHATSAPP_DAILY_LIMIT` (opcionais): respostas automáticas em 24 horas por conversa (40) e no total (300).
+
+Antes de ligar e a cada mudança nas instruções, rode a prova de vendas: `ANTHROPIC_API_KEY=... node scripts/prova-de-vendas.mjs`. Ela simula 10 clientes, confere preços e ferramentas e dá nota. Só ligue com todos os cenários aprovados.
+
+Na Meta, cadastre o webhook `https://creativity.eti.br/api/whatsapp/webhook` e assine o campo `messages`. Um número ligado só à API deixa de funcionar no aplicativo do celular: as respostas passam a ser pelo painel. O WhatsApp permite texto livre até 24 horas depois da última mensagem do cliente; depois disso, só com modelo aprovado, o que esta versão não envia.
 
 ## Loja (Ingram Micro)
 
