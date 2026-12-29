@@ -20,8 +20,8 @@ export const company = {
   state: "Paraná",
   country: "Brasil",
   address: "",
-  linkedin: "",
-  instagram: "",
+  linkedin: "https://www.linkedin.com/company/creativityti/",
+  instagram: "https://www.instagram.com/creativitytecnologiabr/",
   tagline: "Da infraestrutura à inteligência.",
   description:
     "Cloud, segurança, dados, BI, inteligência artificial, software e infraestrutura conectados para transformar operação em resultado.",
@@ -35,7 +35,6 @@ export const whatsappUrl = createWhatsappUrl();
 
 export const pendingCompanyInfo = [
   "Validar endereço oficial antes de publicar localização completa.",
-  "Confirmar perfis oficiais de redes sociais.",
   "Confirmar certificações, níveis de parceria e autorização para uso de selos.",
   "Inserir cases, clientes, resultados e depoimentos somente após autorização.",
   "Validar políticas jurídicas com assessoria responsável.",
