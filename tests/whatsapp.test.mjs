@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import Anthropic from "@anthropic-ai/sdk";
 import { parseWebhook, sendText, validMetaSignature, whatsappConfig } from "../src/lib/whatsapp/cloud-api.ts";
 import { apology, isPending, respond, resumeStalled, windowOpen } from "../src/lib/whatsapp/engine.ts";
-import { chatHistory, sellerReply } from "../src/lib/whatsapp/seller.ts";
+import { chatHistory, onlyGreeting, sellerReply, welcome } from "../src/lib/whatsapp/seller.ts";
 import { chatNotice } from "../src/lib/notify.ts";
 import { sendTeamWhatsapp, teamPhone } from "../src/lib/whatsapp/team.ts";
 import * as storage from "../src/lib/store/storage.ts";
@@ -280,4 +280,21 @@ test("mensagem não entregue não conta como já dita ao cliente", () => {
   assert.equal(chatHistory({ messages }).length, 3);
   assert.deepEqual(chatHistory({ messages, undelivered: ["2"] }).map((entry) => entry.role), ["user", "user"]);
   assert.equal(parseWebhook(event([], { statuses: [{ id: "2", status: "failed", recipient_id: "5543900000001", errors: [{ code: 1 }] }] }), "111").failures[0].id, "2");
+});
+
+test("saudação: pronta para quem só cumprimenta, e a IA cuida do resto", async () => {
+  for (const text of ["Oi", "oiii!", "Olá, tudo bem?", "Bom dia", "Boa tarde 😊", "opa, e aí", "Oi Cris"]) assert.equal(onlyGreeting(text), true, text);
+  for (const text of ["Oi, quero um notebook", "Tudo", "sim", "?", "Bom dia! Somos da Ecosun", "dia 10"]) assert.equal(onlyGreeting(text), false, text);
+  const at = new Date("2026-12-29T18:00:00Z");
+  const said = (id, from, text, minutes = 0) => ({ id, from, text, at: new Date(at.getTime() - minutes * 60_000).toISOString() });
+  const first = welcome({ messages: [said("1", "cliente", "Oi")] }, at);
+  assert.match(first, /^Boa tarde! 😊 Aqui é a Cris, do atendimento digital da Creativity/);
+  assert.match(welcome({ messages: [said("1", "cliente", "Oi")] }, new Date("2026-12-29T12:00:00Z")), /^Bom dia/);
+  assert.match(welcome({ messages: [said("1", "cliente", "Oi")] }, new Date("2026-12-30T01:00:00Z")), /^Boa noite/);
+  assert.equal(welcome({ messages: [said("1", "cliente", "Quero um notebook"), said("2", "cliente", "Oi")] }, at), undefined);
+  const again = (minutes, extra = {}) => ({ messages: [said("1", "cliente", "Oi", minutes), said("2", "ia", "Olá", minutes), said("3", "cliente", "Oi")], ...extra });
+  assert.equal(welcome(again(10), at), undefined);
+  assert.equal(welcome(again(10, { undelivered: ["2"] }), at), first);
+  assert.match(welcome(again(600, { lead: { name: "Ana Maria", need: "notebooks" } }), at), /^Boa tarde, Ana! .*de novo!/);
+  assert.equal(await sellerReply({ messages: [said("1", "cliente", "Oi")] }, {}, { client: null, now: at }), first);
 });
