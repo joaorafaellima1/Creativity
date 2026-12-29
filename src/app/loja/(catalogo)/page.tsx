@@ -182,8 +182,14 @@ async function Catalog({ query, typed, page, shipToState, category, vendor }: Ca
       )}
       {catalog.error && <p className="mt-6 rounded-md bg-red-50 px-4 py-3 text-sm text-red-900" role="alert">{catalog.error}</p>}
 
+      {catalog.stale && (
+        <p className="mt-6 flex items-start gap-2 rounded-md bg-amber-50 px-4 py-3 text-sm leading-6 text-amber-900" role="status">
+          <Info aria-hidden className="mt-0.5 shrink-0" size={17} /> Preço e estoque não estão disponíveis agora. Estes são os últimos produtos consultados: monte o orçamento e a Creativity confirma os valores.
+        </p>
+      )}
+
       <div className="mt-6 flex flex-wrap items-baseline justify-between gap-2">
-        <h2 className="text-xl font-semibold text-ink">{heading ? `Resultados para ${heading}` : "Produtos em estoque"}</h2>
+        <h2 className="text-xl font-semibold text-ink">{heading ? `Resultados para ${heading}` : catalog.stale ? "Últimos produtos consultados" : "Produtos em estoque"}</h2>
         <p className="text-sm text-neutral-700">Não achou o que precisa? <Link className="font-semibold text-blue-700 underline" href="/contato">Peça uma cotação</Link></p>
       </div>
 

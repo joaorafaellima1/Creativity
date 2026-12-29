@@ -27,3 +27,15 @@ export function prettyBrand(value) {
   while (brandNoise.test(name)) name = name.replace(brandNoise, "");
   return prettyName(name);
 }
+
+/** Título da página do produto: nome com a marca, sem repetir a marca e sem cortar palavra no meio. */
+export function productTitle(name, brand, limit = 70) {
+  const text = String(name ?? "").trim();
+  const words = (value) => ` ${String(value).toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(Boolean).join(" ")} `;
+  const has = Boolean(brand) && words(text).includes(words(brand));
+  const full = brand && !has ? `${text} ${brand}` : text;
+  if (full.length <= limit) return full;
+  const suffix = brand && !has ? ` ${brand}` : "";
+  const cut = text.slice(0, limit - suffix.length + 1);
+  return `${cut.slice(0, Math.max(cut.lastIndexOf(" "), 1)).replace(/[\s,;:/-]+$/, "")}${suffix}`;
+}
