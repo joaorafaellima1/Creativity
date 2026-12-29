@@ -13,7 +13,7 @@ export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = createMetadata({
   title: "Assinaturas de nuvem para empresas",
-  description: "Azure, backup, armazenamento e assinatura eletrônica com preço por licença. Microsoft 365 sob cotação com a Creativity.",
+  description: "Microsoft 365, Azure, backup, armazenamento e assinatura eletrônica com preço por licença, para empresas com CNPJ.",
   path: "/loja/nuvem",
 });
 
@@ -42,8 +42,8 @@ export default async function CloudStorePage({ searchParams }: Props) {
           <div className="flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
             <div className="max-w-2xl">
               <p className="site-kicker text-[var(--brand-aqua)]">Assinaturas de nuvem</p>
-              <h1 className="mt-3 text-3xl font-semibold leading-tight sm:text-4xl">Azure, backup e mais, com preço por licença</h1>
-              <p className="mt-4 leading-7 text-white/80">Escolha as assinaturas e a quantidade de licenças. A Creativity configura o tenant, migra os dados e dá suporte no dia a dia. Para Microsoft 365, <Link className="font-semibold text-white underline" href="/contato">peça uma cotação</Link>.</p>
+              <h1 className="mt-3 text-3xl font-semibold leading-tight sm:text-4xl">Microsoft 365, Azure e mais, com preço por licença</h1>
+              <p className="mt-4 leading-7 text-white/80">Escolha as assinaturas e a quantidade de licenças. A Creativity configura o tenant, migra os dados e dá suporte no dia a dia.</p>
             </div>
             <CartLink />
           </div>
@@ -114,8 +114,8 @@ export default async function CloudStorePage({ searchParams }: Props) {
                     <p className="mt-1 text-xs text-neutral-600">Cód. {product.mpn}{product.minimumQuantity && product.minimumQuantity > 1 ? ` · mínimo ${product.minimumQuantity} licenças` : ""}</p>
                     <div className="mt-auto pt-4">
                       <p className="text-2xl font-semibold tracking-tight text-ink">{product.price !== null ? priceBRL(product.price) : "Sob consulta"}</p>
-                      {product.price !== null && <p className="text-xs text-neutral-600">por licença, {product.period}</p>}
-                      <AddToQuoteButton product={{ sku: product.sku, name: `${product.name} (${product.period})`, brand: serviceLabel(product.service), price: product.price }} />
+                      {product.price !== null && <p className="text-xs text-neutral-600">por licença, {product.period}{product.term ? ` · ${product.term}` : ""}</p>}
+                      <AddToQuoteButton product={{ sku: product.sku, name: `${product.name} (${product.period}${product.term ? `, ${product.term}` : ""})`, brand: serviceLabel(product.service), price: product.price }} />
                     </div>
                   </li>
                 ))}
