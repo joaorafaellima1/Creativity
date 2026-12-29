@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { cookies } from "next/headers";
 import { after } from "next/server";
-import { ArrowLeft, ArrowRight, BadgeCheck, Building2, Cloud, Headset, Info, Search, Truck } from "lucide-react";
+import { ArrowLeft, ArrowRight, BadgeCheck, Building2, Cloud, Gamepad2, Headset, Info, Search, Truck } from "lucide-react";
 import { CommercialCta } from "@/components/marketing/CommercialCta";
 import { CartBar } from "@/components/store/CartBar";
 import { CartLink } from "@/components/store/CartLink";
@@ -131,15 +131,25 @@ export default async function StorePage({ searchParams }: Props) {
                 </ul>
               </nav>
 
-              {cloud && (
-                <Link className="mt-5 flex items-center justify-between gap-4 rounded-xl border border-blue-200 bg-gradient-to-r from-blue-50 to-white px-5 py-4 transition hover:border-blue-700" href="/loja/nuvem">
-                  <span className="flex items-center gap-3">
-                    <span className="grid size-10 shrink-0 place-items-center rounded-full bg-blue-700 text-white"><Cloud aria-hidden size={19} /></span>
-                    <span><strong className="block text-ink">Assinaturas de nuvem</strong><span className="text-sm text-neutral-700">Azure, backup e outras, com preço por licença</span></span>
+              <div className={`mt-5 grid gap-3 ${cloud ? "md:grid-cols-2" : ""}`}>
+                <Link className="group relative flex items-center justify-between gap-4 overflow-hidden rounded-xl bg-navy px-5 py-4 text-white transition hover:ring-2 hover:ring-fuchsia-400" href="/loja/games">
+                  <span aria-hidden className="pointer-events-none absolute -right-10 -top-10 size-32 rounded-full bg-fuchsia-500 opacity-40 blur-2xl" />
+                  <span className="relative flex items-center gap-3">
+                    <span className="grid size-10 shrink-0 place-items-center rounded-full bg-fuchsia-500 text-white"><Gamepad2 aria-hidden size={20} /></span>
+                    <span><strong className="block">Games</strong><span className="text-sm text-white/80">Controles para Xbox e Switch, monitores gamer e headsets</span></span>
                   </span>
-                  <ArrowRight aria-hidden className="shrink-0 text-blue-700" size={20} />
+                  <ArrowRight aria-hidden className="relative shrink-0 transition group-hover:translate-x-0.5" size={20} />
                 </Link>
-              )}
+                {cloud && (
+                  <Link className="flex items-center justify-between gap-4 rounded-xl border border-blue-200 bg-gradient-to-r from-blue-50 to-white px-5 py-4 transition hover:border-blue-700" href="/loja/nuvem">
+                    <span className="flex items-center gap-3">
+                      <span className="grid size-10 shrink-0 place-items-center rounded-full bg-blue-700 text-white"><Cloud aria-hidden size={19} /></span>
+                      <span><strong className="block text-ink">Assinaturas de nuvem</strong><span className="text-sm text-neutral-700">Microsoft 365, Azure e outras, com preço por licença</span></span>
+                    </span>
+                    <ArrowRight aria-hidden className="shrink-0 text-blue-700" size={20} />
+                  </Link>
+                )}
+              </div>
 
               <Suspense fallback={<CardsSkeleton />} key={JSON.stringify([query, page, shipToState, category, vendor])}>
                 <Catalog category={category} page={page} query={query} shipToState={shipToState} typed={typed} vendor={vendor} />
