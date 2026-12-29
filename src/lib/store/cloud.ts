@@ -125,7 +125,8 @@ async function loadAllProducts(config: CloudConfig) {
  * guarda em disco por 6 horas e filtra aqui. Depois disso, por até 7 dias, mostra a lista antiga enquanto atualiza.
  */
 export function listCloudProducts(config: CloudConfig): Promise<CloudApiProduct[]> {
-  return catalogStore.get(`nuvem ${config.baseUrl} ${config.marketplace}`, {
+  // "v2": a lista gravada antes do custo (costs) e do prazo não serve mais.
+  return catalogStore.get(`nuvem v2 ${config.baseUrl} ${config.marketplace}`, {
     freshMs: 6 * HOUR,
     staleMs: 7 * 24 * HOUR,
     load: () => loadAllProducts(config),
