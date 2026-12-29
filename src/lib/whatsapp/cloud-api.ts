@@ -103,9 +103,18 @@ async function call(config: WhatsappConfig, body: Record<string, unknown>) {
   return data;
 }
 
+/** A Meta entrega celulares do Brasil sem o nono dígito. Devolve o número com ele, quando falta. */
+export const withNinthDigit = (phone: string) => /^55\d{2}[6-9]\d{7}$/.test(phone) ? `${phone.slice(0, 4)}9${phone.slice(4)}` : phone;
+
 /** O limite do WhatsApp é de 4.096 caracteres por mensagem. */
 export async function sendText(config: WhatsappConfig, to: Contact, text: string) {
-  const data = await call(config, { recipient_type: "individual", ...(to.phone ? { to: to.phone } : { recipient: to.userId }), type: "text", text: { body: text.slice(0, 4000), preview_url: false } });
+  const send = (phone: string) => call(config, { recipient_type: "individual", ...(phone ? { to: phone } : { recipient: to.userId }), type: "text", text: { body: text.slice(0, 4000), preview_url: false } });
+  const data = await send(to.phone).catch((error) => {
+    // 131030: fora da lista do número de teste, onde o celular está cadastrado com o nono dígito.
+    const full = withNinthDigit(to.phone);
+    if (full === to.phone || !(error instanceof Error && error.message.endsWith("código 131030"))) throw error;
+    return send(full);
+  });
   return data?.messages?.[0]?.id ?? crypto.randomUUID();
 }
 

@@ -14,9 +14,10 @@ import { customerPayload, orderPayload } from "@/lib/store/cloud-order.mjs";
 import { cloudErrorText, cloudOrderDraft, cloudOrdersEnabled, createCloudCustomer, createCloudOrder, estimateCloudOrder, findCloudCustomer, getCloudOrder } from "@/lib/store/cloud-orders";
 import { addProposal, type ContactStatus, contactStatusLabel, deleteConversation, getConversation, getQuote, type QuoteStatus, saveTrialResult, saveUploadedImage, setManualImage, startTrial, updateCloudOrder, updateContactStatus, updateConversation, updateQuote } from "@/lib/store/storage";
 import { sendText, whatsappConfig } from "@/lib/whatsapp/cloud-api";
-import { lastClient, windowOpen } from "@/lib/whatsapp/engine";
+import { isPending, lastClient, respond, windowOpen } from "@/lib/whatsapp/engine";
 import { runTrial, scenarios } from "@/lib/whatsapp/sales-trial";
 import { sellerReply } from "@/lib/whatsapp/seller";
+import { engineDeps } from "@/lib/whatsapp/service";
 
 let failures: number[] = [];
 
@@ -205,6 +206,20 @@ export async function setChatMode(data: FormData) {
   const mode = data.get("mode") === "ia" ? ("ia" as const) : ("pessoa" as const);
   // Ao devolver, a assistente espera a próxima mensagem do cliente em vez de responder às antigas.
   await updateConversation(id, (chat) => ({ mode, attention: undefined, ...(mode === "ia" ? { answeredId: lastClient(chat)?.id } : {}) }));
+  revalidatePath("/loja/admin", "layout");
+}
+
+/** Responde de novo à última mensagem do cliente quando a resposta anterior não saiu. */
+export async function retryChat(data: FormData) {
+  if (!(await isAdmin())) redirect("/loja/admin");
+  const id = String(data.get("id") ?? "");
+  const deps = engineDeps();
+  if (deps) {
+    // Só o envio que falhou deixa o erro gravado sem resposta depois da mensagem do cliente.
+    await updateConversation(id, (chat) => (chat.lastError && chat.messages.at(-1)?.from === "cliente" ? { answeredId: undefined, attention: undefined, lastError: undefined } : {}));
+    const chat = await getConversation(id);
+    if (chat && isPending(chat)) await respond(id, { ...deps, waitMs: 0 });
+  }
   revalidatePath("/loja/admin", "layout");
 }
 
