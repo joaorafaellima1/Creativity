@@ -4,9 +4,10 @@ import { getProductContent, getProductImage, type ProductContent } from "@/lib/s
 import { getIngramConfig, getIngramPriceAndAvailability, IngramError, searchIngramCatalog, type IngramCatalogItem, type IngramPriceAvailability } from "@/lib/store/ingram";
 import { prettyBrand, prettyName } from "@/lib/store/text.mjs";
 import { categoryMargins } from "@/data/store-margins";
+import { marketPrices, priceOnRequest } from "@/data/market-prices";
 import { dataDir, getManualImages } from "@/lib/store/storage";
 import { findSavedProduct, findSavedProducts, rememberProducts, type SavedProduct } from "@/lib/store/last-catalog";
-import { earliestEta, markupFor, parseMarkup, purchasable, salePrice, stockLabel, warehouseStock } from "@/lib/store/pricing.mjs";
+import { earliestEta, freshMarketPrice, marketSalePrice, markupFor, parseMarkup, purchasable, salePrice, stockLabel, warehouseStock } from "@/lib/store/pricing.mjs";
 
 export type StoreProduct = {
   sku: string;
@@ -58,7 +59,10 @@ const sellableCurrency = (pna?: IngramPriceAvailability) => (pna?.pricing?.curre
 const categoryText = (item: IngramCatalogItem) => `${item.category ?? ""} ${item.subCategory ?? ""}`;
 
 function priceFor(item: IngramCatalogItem, pna: IngramPriceAvailability | undefined) {
-  return pna?.pricing && sellableCurrency(pna) ? salePrice(pna.pricing, markupFor(categoryText(item), categoryMargins, parseMarkup(process.env.STORE_MARKUP_PERCENT))) : null;
+  const sku = item.ingramPartNumber?.toUpperCase() ?? "";
+  if (!pna?.pricing || !sellableCurrency(pna) || priceOnRequest.includes(sku)) return null;
+  const markup = markupFor(categoryText(item), categoryMargins, parseMarkup(process.env.STORE_MARKUP_PERCENT));
+  return marketSalePrice(pna.pricing, markup, freshMarketPrice(marketPrices[sku]));
 }
 
 const toSaved = (product: StoreProduct, item: IngramCatalogItem): SavedProduct => ({
