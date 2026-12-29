@@ -17,12 +17,12 @@ export type SocialItem = {
 };
 
 export const socialQueue: SocialItem[] = [
-  { id: "1230-equipe", day: "2026-12-30", kind: "story", images: ["1230-equipe.jpg"] },
+  { id: "story-0104-monitor", day: "2026-12-30", kind: "story", images: ["story-0104-monitor.jpg"], prices: { AA13888: 401.01 } },
   { id: "1231-checklist", day: "2026-12-31", kind: "story", images: ["1231-checklist.jpg"] },
   { id: "0101-ano", day: "2027-01-01", kind: "story", images: ["0101-ano.jpg"] },
   { id: "0102-notebook", day: "2027-01-02", kind: "story", images: ["0102-notebook.jpg"] },
   { id: "0103-nota", day: "2027-01-03", kind: "story", images: ["0103-nota.jpg"] },
-  { id: "story-0104-monitor", day: "2027-01-04", kind: "story", images: ["story-0104-monitor.jpg"], prices: { AA13888: 401.01 } },
+  { id: "1230-equipe", day: "2027-01-04", kind: "story", images: ["1230-equipe.jpg"] },
   { id: "post-0104", day: "2027-01-04", kind: "post", images: ["post-0104-1.jpg", "post-0104-2.jpg", "post-0104-3.jpg", "post-0104-4.jpg", "post-0104-5.jpg", "post-0104-6.jpg"],
     caption: "Um só parceiro de TI, da infraestrutura à inteligência.\n\nA Creativity é de Londrina e atende empresas em seis frentes:\n• Infraestrutura e gestão de TI\n• Segurança e continuidade\n• Cloud e Microsoft\n• Dados e Business Intelligence\n• IA e automação\n• Sistemas e integrações\n\nPrimeiro entendemos a operação. Depois implantamos com a sua equipe e acompanhamos a evolução.\n\nComece 2027 sabendo onde a sua TI precisa de atenção. Diagnóstico gratuito: creativity.eti.br/diagnostico\n\nAs telas de sistema são do nosso produto, com dados fictícios. Fotos ilustrativas.\n\n#Londrina #GestãoDeTI #TecnologiaParaEmpresas" },
   { id: "story-0105-notebook", day: "2027-01-05", kind: "story", images: ["story-0105-notebook.jpg"], prices: { AA06271: 4423.06 } },
