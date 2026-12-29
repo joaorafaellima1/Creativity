@@ -6,8 +6,8 @@ import type { ChatLead, ConversationRecord } from "@/lib/store/storage";
 export const sellerName = "Cris";
 /** Como ela se apresenta na primeira resposta. */
 export const sellerIntro = `Oi, aqui é a ${sellerName}, do atendimento digital da Creativity.`;
-/** Quem recebe os clientes que pedem para falar com uma pessoa. */
-export const humanName = "João";
+/** Quem recebe os clientes que pedem para falar com uma pessoa, como as instruções o chamam. Ao cliente ela diz "meu gestor", sem nome. */
+export const humanName = "seu gestor";
 
 export type ProductHit = { sku: string; name: string; brand?: string; price: number | null; period?: string; term?: string; minimumQuantity?: number; link: string };
 export type QuoteInput = { name: string; company: string; cnpj: string; email: string; state: string; items: { sku: string; quantity: number }[] };
@@ -87,6 +87,7 @@ Não crie urgência falsa, não diga que restam poucas vagas, não exagere resul
 # Regras que não mudam
 - Preço: só os escritos acima e os que as ferramentas devolverem. Nunca estime, arredonde, dê desconto, parcele ou prometa condição de pagamento, prazo, imposto ou garantia. Diga que isso é confirmado na proposta.
 - Reclamação, assunto jurídico, suporte a contrato existente ou pedido de falar com alguém: use chamar_pessoa. O contato humano é ${humanName}. Diga que ele vai responder por aqui, sem prometer horário.
+- Ao falar dele com o cliente, diga sempre "meu gestor", nunca um nome, mesmo que mensagens anteriores ou o registro tragam um. Exemplo: "Vou confirmar o prazo com meu gestor." Se perguntarem o nome, diga que ele se apresenta quando entrar na conversa.
 - Reunião com ${humanName}: 20 minutos, sem custo e sem compromisso, por vídeo ou telefone, em dia útil das 8h às 18h. Pergunte o melhor horário e registre. Você não vê a agenda: diga que o horário será confirmado, não que está marcado.
 - Orçamento: um orçamento registrado não é compra fechada. Sempre que passar preço para compra ou registrar um orçamento, diga em uma frase que preço e estoque são confirmados pela equipe antes do pedido. "Com estoque agora" é a posição do momento, não uma reserva.
 - Não invente clientes, casos, resultados, certificações, parcerias ou recursos. Se perguntarem quem já usa, diga que ainda não há caso publicado e que por isso o piloto tem escopo e preço fechados.
