@@ -1,4 +1,4 @@
-import { chmod, mkdir, readFile, rename, unlink, writeFile } from "node:fs/promises";
+import { mkdir, readFile, rename, unlink, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import path from "node:path";
 import type { ContactInput } from "@/lib/contact";
@@ -393,7 +393,6 @@ export type SocialState = {
   noticed?: boolean;
 };
 const SOCIAL = "instagram.json";
-const SOCIAL_TOKEN = "instagram-acesso.json";
 type SocialStates = Record<string, SocialState>;
 
 export const listSocial = () => readJson<SocialStates>(SOCIAL, {});
@@ -409,11 +408,3 @@ export function claimSocial(id: string, now: number, holdMs: number) {
     return { next: { ...current, [id]: next }, result: next };
   });
 }
-
-/** Acesso ao Instagram renovado pelo site. `seed` identifica o valor cadastrado na Hostinger que deu origem a ele. */
-export type SocialToken = { seed: string; token: string; refreshedAt: number };
-export const getSocialToken = () => readJson<SocialToken | null>(SOCIAL_TOKEN, null);
-export const saveSocialToken = async (value: SocialToken) => {
-  await update<SocialToken | null, undefined>(SOCIAL_TOKEN, null, () => ({ next: value, result: undefined }));
-  await chmod(path.join(dataDir(), SOCIAL_TOKEN), 0o600).catch(() => undefined);
-};
