@@ -22,7 +22,7 @@ export const metadata: Metadata = {
   authors: [{ name: company.brandName }],
   creator: company.brandName,
   publisher: company.brandName,
-  icons: { icon: "/favicon.ico", apple: "/favicon.ico" },
+  icons: { icon: "/favicon.ico", apple: "/brand/apple-icon.png" },
   manifest: "/manifest.webmanifest",
   formatDetection: { telephone: false },
   verification: { google: company.googleSiteVerification },

@@ -2,7 +2,7 @@ import { gameQueries, groupGameProducts } from "@/lib/store/games.mjs";
 import { demoProducts } from "@/data/store";
 import { getProductContent, getProductImage, type ProductContent } from "@/lib/store/icecat";
 import { getIngramConfig, getIngramPriceAndAvailability, IngramError, searchIngramCatalog, type IngramCatalogItem, type IngramPriceAvailability } from "@/lib/store/ingram";
-import { prettyBrand, prettyName } from "@/lib/store/text.mjs";
+import { productBrand, prettyName } from "@/lib/store/text.mjs";
 import { categoryMargins } from "@/data/store-margins";
 import { marketPrices, priceOnRequest } from "@/data/market-prices";
 import { dataDir, getManualImages } from "@/lib/store/storage";
@@ -118,7 +118,7 @@ export async function getCatalog(query: string, page: number, shipToState: strin
           sku: item.ingramPartNumber!,
           vendorPartNumber: item.vendorPartNumber,
           name: prettyName(item.description || item.vendorPartNumber || item.ingramPartNumber!),
-          brand: item.vendorName ? prettyBrand(item.vendorName) : undefined,
+          brand: item.vendorName ? productBrand(item.vendorName) : undefined,
           category: prettyName(item.subCategory || item.category),
           price: priceFor(item, pna),
           stock: stockLabel(pna?.availability),
@@ -132,7 +132,7 @@ export async function getCatalog(query: string, page: number, shipToState: strin
     const manual = await getManualImages();
     const products = inStock.map(({ product, item }) => {
       const image = manual[product.sku.toUpperCase()]?.src;
-      return image ? { ...product, image } : { ...product, photo: getProductImage({ gtin: item.upcCode, brand: item.vendorName ? prettyBrand(item.vendorName) : undefined, code: item.vendorPartNumber }) };
+      return image ? { ...product, image } : { ...product, photo: getProductImage({ gtin: item.upcCode, brand: item.vendorName ? productBrand(item.vendorName) : undefined, code: item.vendorPartNumber }) };
     });
     const total = Number(search.recordsFound ?? allProducts.length);
     return { ...base, pageFacets, products, total, totalPages: Math.max(1, Math.ceil(total / PAGE_SIZE)) };
@@ -192,7 +192,7 @@ export async function getProduct(sku: string, shipToState: string): Promise<Prod
     const search = await searchIngramCatalog(config, sku, 1, 10);
     const item = search.catalog?.find((entry) => entry.ingramPartNumber?.toUpperCase() === sku.toUpperCase());
     if (!item) return null;
-    const icecat = getProductContent({ gtin: item.upcCode, brand: item.vendorName ? prettyBrand(item.vendorName) : undefined, code: item.vendorPartNumber });
+    const icecat = getProductContent({ gtin: item.upcCode, brand: item.vendorName ? productBrand(item.vendorName) : undefined, code: item.vendorPartNumber });
     const [[pna], manual] = await Promise.all([
       getIngramPriceAndAvailability(config, [item.ingramPartNumber!], shipToState, { cacheSeconds: 120 }),
       getManualImages(),
@@ -204,7 +204,7 @@ export async function getProduct(sku: string, shipToState: string): Promise<Prod
       sku: item.ingramPartNumber!,
       vendorPartNumber: item.vendorPartNumber,
       name: prettyName(item.description || item.vendorPartNumber || item.ingramPartNumber!),
-      brand: item.vendorName ? prettyBrand(item.vendorName) : undefined,
+      brand: item.vendorName ? productBrand(item.vendorName) : undefined,
       category: prettyName(item.subCategory || item.category),
       image: manualImage ?? null,
       price,
@@ -221,7 +221,7 @@ export async function getProduct(sku: string, shipToState: string): Promise<Prod
       productType: item.productType,
       quantity: pna?.availability?.totalAvailability,
       facts: [
-        item.vendorName && { label: "Fabricante", value: prettyBrand(item.vendorName) },
+        item.vendorName && { label: "Fabricante", value: productBrand(item.vendorName) },
         item.vendorPartNumber && { label: "Código do fabricante", value: item.vendorPartNumber },
         { label: "Código Ingram", value: item.ingramPartNumber! },
         item.upcCode && { label: "Código de barras (EAN/UPC)", value: item.upcCode },

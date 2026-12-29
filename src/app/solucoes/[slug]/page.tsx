@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
+import { MICROSOFT_SERVICE } from "@/lib/store/cloud-labels";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowRight, Check, ExternalLink, MessageCircle, Plus } from "lucide-react";
+import { ArrowRight, Check, MessageCircle, Plus } from "lucide-react";
 import { AreaSolutionsTabs } from "@/components/marketing/AreaSolutionsTabs";
 import { JsonLd } from "@/components/seo/JsonLd";
 import { PageIntro } from "@/components/ui/PageIntro";
@@ -80,7 +81,7 @@ export default async function SolutionPage({ params }: PageProps) {
             <ul className="mt-5 flex flex-wrap gap-2">
               {solution.technologies.map((technology) => <li className="rounded-md bg-mist px-3 py-2 text-sm text-blue-900" key={technology}>{technology}</li>)}
             </ul>
-            {licensing && <a className="site-text-link mt-6" href="https://www.2bc.com.br/CREATIVITY" rel="noopener noreferrer" target="_blank">Acessar loja de licenciamento <ExternalLink aria-hidden size={16} /></a>}
+            {licensing && <Link className="site-text-link mt-6" href={`/loja/nuvem?servico=${encodeURIComponent(MICROSOFT_SERVICE)}`}>Ver licenças e preços na loja <ArrowRight aria-hidden size={16} /></Link>}
             <Link className="site-text-link mt-6 block" href="/metodologia">Conhecer o processo de implantação <ArrowRight aria-hidden size={16} className="inline" /></Link>
           </div>
           <div>

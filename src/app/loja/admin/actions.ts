@@ -8,7 +8,7 @@ import { after } from "next/server";
 import { adminCookie, checkPassword, isAdmin, sessionToken } from "@/lib/store/admin";
 import { saleFromCost } from "@/lib/store/catalog";
 import { getIngramConfig, getIngramQuote } from "@/lib/store/ingram";
-import { prettyBrand, prettyName } from "@/lib/store/text.mjs";
+import { productBrand, prettyName } from "@/lib/store/text.mjs";
 import { getCloudConfig } from "@/lib/store/cloud";
 import { customerPayload, orderPayload } from "@/lib/store/cloud-order.mjs";
 import { cloudErrorText, cloudOrderDraft, cloudOrdersEnabled, createCloudCustomer, createCloudOrder, estimateCloudOrder, findCloudCustomer, getCloudOrder } from "@/lib/store/cloud-orders";
@@ -72,7 +72,7 @@ export async function createProposal(data: FormData) {
       sku: product.ingramPartNumber,
       vendorPartNumber: product.vendorPartNumber,
       name: prettyName(product.description || product.vendorPartNumber || product.ingramPartNumber),
-      brand: product.vendorName ? prettyBrand(product.vendorName) : undefined,
+      brand: product.vendorName ? productBrand(product.vendorName) : undefined,
       quantity: Math.max(1, Number(product.quantity) || 1),
       cost,
       price,

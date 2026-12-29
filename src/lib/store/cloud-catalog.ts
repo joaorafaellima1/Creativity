@@ -1,6 +1,6 @@
 import { categoryMargins } from "@/data/store-margins";
 import { CloudError, getCloudConfig, listCloudProducts, type CloudApiProduct } from "@/lib/store/cloud";
-import { MICROSOFT_NAME, MICROSOFT_SERVICE } from "@/lib/store/cloud-labels";
+import { cloudRank, isInternalOffer, MICROSOFT_NAME, MICROSOFT_SERVICE } from "@/lib/store/cloud-labels";
 import { getUsdRate, type UsdRate } from "@/lib/store/fx";
 
 export { MICROSOFT_NAME, MICROSOFT_SERVICE };
@@ -75,12 +75,14 @@ export async function getCloudCatalog(query: string, service: string, page: numb
   try {
     const markup = parseMarkup(process.env.STORE_MARKUP_PERCENT);
     const [items, usd] = await Promise.all([listCloudProducts(config), getUsdRate()]);
-    const all = items.flatMap((item) => toProduct(item, markup, usd) ?? []);
+    const all = items.flatMap((item) => toProduct(item, markup, usd) ?? []).filter((product) => !isInternalOffer(product.service, product.name));
     const services = [...new Set(all.map((product) => product.service))].sort((a, b) => Number(b === MICROSOFT_SERVICE) - Number(a === MICROSOFT_SERVICE) || a.localeCompare(b, "pt-BR"));
     const terms = query.toLowerCase().split(/\s+/).filter(Boolean);
+    const rank = new Map(all.map((product) => [product, cloudRank(product.name, product.service, product.price)]));
     const filtered = all.filter((product) =>
       (!service || product.service === service) &&
-      terms.every((term) => `${product.name} ${product.mpn} ${product.service}`.toLowerCase().includes(term)));
+      terms.every((term) => `${product.name} ${product.mpn} ${product.service}`.toLowerCase().includes(term)))
+      .sort((a, b) => rank.get(a)! - rank.get(b)!);
     const totalPages = Math.max(1, Math.ceil(filtered.length / CLOUD_PAGE_SIZE));
     return { ...empty, usd, services, total: filtered.length, totalPages, products: filtered.slice((page - 1) * CLOUD_PAGE_SIZE, page * CLOUD_PAGE_SIZE) };
   } catch (error) {

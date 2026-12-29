@@ -30,7 +30,7 @@ export default async function GamesPage() {
         <div aria-hidden className="pointer-events-none absolute -right-24 -top-24 size-96 rounded-full bg-fuchsia-500 opacity-25 blur-3xl" />
         <div aria-hidden className="pointer-events-none absolute -bottom-32 left-1/3 size-80 rounded-full bg-[var(--brand-aqua)] opacity-20 blur-3xl" />
         <div className="site-container relative py-10 md:py-14">
-          <div className="text-white/70 [&_a]:text-white/80 [&_li]:text-white/70"><Breadcrumbs items={[{ label: "Loja", href: "/loja" }, { label: "Games" }]} /></div>
+          <Breadcrumbs items={[{ label: "Loja", href: "/loja" }, { label: "Games" }]} tone="light" />
           <div className="flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
             <div className="max-w-2xl">
               <p className="site-kicker flex items-center gap-2 text-fuchsia-300"><Gamepad2 aria-hidden size={18} /> Games</p>
