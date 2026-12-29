@@ -182,3 +182,23 @@ test("aviso do WhatsApp escapa o que o cliente escreveu", () => {
   assert.equal(notice.subject, "WhatsApp: Loja Bcc: x");
   assert.doesNotMatch(notice.html, /<script|<b>/);
 });
+
+test("a prova de vendas barra preço fora do aprovado e aceita quantidade do catálogo", async () => {
+  const { unknownPrices } = await import("../src/lib/whatsapp/sales-trial.ts");
+  const ia = (text) => ({ from: "ia", text });
+  assert.deepEqual(unknownPrices([ia("O piloto custa R$ 6.000 e a mensalidade R$ 4 mil. São 5 por R$ 29.499,50.")]), []);
+  assert.deepEqual(unknownPrices([ia("Faço por R$ 4.200.")]), [4200]);
+});
+
+test("a prova de vendas roda uma por vez, guarda resultados e erro técnico reprova", async () => {
+  const { runTrial } = await import("../src/lib/whatsapp/sales-trial.ts");
+  const names = ["esta-caro", "sem-perfil"];
+  assert.equal(await storage.startTrial(names), true);
+  assert.equal(await storage.startTrial(names), false);
+  const client = { messages: { create: async () => { throw new Error("sem crédito"); } } };
+  await runTrial(names, client, async () => "", storage.saveTrialResult);
+  const trial = await storage.getTrial();
+  assert.deepEqual(trial.pending, []);
+  assert.equal(trial.results["esta-caro"].passed, false);
+  assert.match(trial.results["esta-caro"].falhas[0], /sem crédito/);
+});
