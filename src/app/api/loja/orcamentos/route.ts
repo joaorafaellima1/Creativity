@@ -1,11 +1,12 @@
 import { after, NextResponse } from "next/server";
 import { company } from "@/config/company";
-import { quoteNotice, sendNotice } from "@/lib/notify";
+import { quoteNotice } from "@/lib/notify";
 import { createIpLimiter } from "@/lib/rate-limit";
 import { quoteSnapshot } from "@/lib/store/catalog";
 import { isValidCnpj, normalizeState } from "@/lib/store/cnpj.mjs";
 import { cleanDomainPrefix, splitName } from "@/lib/store/cloud-order.mjs";
 import { addQuote } from "@/lib/store/storage";
+import { notifyTeam } from "@/lib/whatsapp/service";
 
 export const dynamic = "force-dynamic";
 
@@ -82,6 +83,6 @@ export async function POST(request: Request) {
       return { sku: item.sku, name: item.name, quantity: item.quantity, shownPrice: item.shownPrice, price: live?.price ?? item.shownPrice, cost: live?.cost ?? null, inStock: live?.inStock };
     }),
   });
-  after(() => sendNotice(quoteNotice(record, `${company.siteUrl}/loja/admin/orcamentos/${record.id}`)));
+  after(() => notifyTeam(quoteNotice(record, `${company.siteUrl}/loja/admin/orcamentos/${record.id}`)));
   return NextResponse.json({ number: record.number });
 }

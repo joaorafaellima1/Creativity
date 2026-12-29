@@ -6,7 +6,11 @@ import type { ConversationRecord, QuoteRecord } from "@/lib/store/storage";
  * Só funciona com as cinco variáveis NOTIFY_* preenchidas; sem elas, nada é enviado.
  */
 type Env = Record<string, string | undefined>;
-export type Notice = { subject: string; html: string; replyTo?: string };
+export type Notice = {
+  subject: string; html: string; replyTo?: string;
+  /** Versão curta, para o aviso pelo WhatsApp. */
+  who: string; reason: string; details?: string; url: string;
+};
 
 const emailPattern = /^[^\s@<>,;"]+@[^\s@<>,;"]+\.[^\s@<>,;"]+$/;
 
@@ -36,6 +40,7 @@ export function contactNotice(contact: ContactInput, panelUrl: string): Notice {
     subject: oneLine(`Novo contato pelo site: ${contact.company}`),
     html: `<p>Novo contato recebido pelo formulário do site.</p>${table([["Nome", contact.name], ["Empresa", contact.company], ["E-mail", contact.email], ["Telefone", contact.phone], ["Interesse", contact.interest], ["Mensagem", contact.challenge]])}${panelLink(panelUrl)}`,
     replyTo: contact.email,
+    who: `${contact.name}, ${contact.company}`, reason: "Novo contato pelo site", details: contact.interest, url: panelUrl,
   };
 }
 
@@ -47,6 +52,7 @@ export function quoteNotice(quote: QuoteRecord, panelUrl: string): Notice {
     subject: oneLine(`Novo orçamento ${quote.number}: ${customer.company}`),
     html: `<p>Novo pedido de orçamento pela loja.</p>${table([["Número", quote.number], ["Empresa", customer.company], ["CNPJ", customer.cnpj], ["Nome", customer.name], ["E-mail", customer.email], ["Telefone", customer.phone], ["Cidade", customer.city], ["Itens", items], ["Observações", customer.notes]])}${panelLink(panelUrl)}`,
     replyTo: customer.email,
+    who: `${customer.name}, ${customer.company}`, reason: `Novo orçamento ${quote.number}`, details: quote.lines.map((line) => `${line.quantity}x ${line.name}`).join("; "), url: panelUrl,
   };
 }
 
@@ -55,6 +61,7 @@ export function chatNotice(chat: ConversationRecord, reason: string, panelUrl: s
   return {
     subject: oneLine(`WhatsApp: ${lead?.company || lead?.name || chat.name || chatPhone(chat)}`),
     html: `<p>${escapeHtml(reason)}</p>${table([["Telefone", chatPhone(chat)], ["Nome", lead?.name || chat.name], ["Empresa", lead?.company], ["E-mail", lead?.email], ["Necessidade", lead?.need], ["Reunião pedida", lead?.meeting], ["Resumo", lead?.summary]])}${panelLink(panelUrl)}`,
+    who: [lead?.name || chat.name, lead?.company, chatPhone(chat)].filter(Boolean).join(", "), reason, details: lead?.summary || lead?.need, url: panelUrl,
   };
 }
 

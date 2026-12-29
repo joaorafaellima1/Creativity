@@ -38,7 +38,7 @@ export default async function AdminChatPage({ params }: { params: Promise<{ id: 
           <ol className="grid gap-3 rounded-lg border border-line bg-white p-4">
             {chat.messages.map((message) => (
               <li className={`max-w-[85%] rounded-lg px-3 py-2 text-sm ${message.from === "cliente" ? "bg-mist" : "justify-self-end bg-blue-50"}`} key={message.id}>
-                <span className="block text-xs font-semibold text-neutral-700">{message.from === "cliente" ? "Cliente" : message.from === "ia" ? sellerName : "Equipe"}, {dateTime(message.at)}</span>
+                <span className="block text-xs font-semibold text-neutral-700">{message.from === "cliente" ? "Cliente" : message.from === "ia" ? sellerName : "Equipe"}, {dateTime(message.at)}{chat.undelivered?.includes(message.id) ? " (não entregue)" : ""}</span>
                 <span className="mt-1 block whitespace-pre-line break-words text-ink">{message.text}</span>
               </li>
             ))}

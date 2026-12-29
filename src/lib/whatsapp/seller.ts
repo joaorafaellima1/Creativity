@@ -6,8 +6,8 @@ import type { ChatLead, ConversationRecord } from "@/lib/store/storage";
 export const sellerName = "Cris";
 /** Como ela se apresenta na primeira resposta. */
 export const sellerIntro = `Oi, aqui é a ${sellerName}, do atendimento digital da Creativity.`;
-/** Quem recebe os clientes que pedem para falar com uma pessoa. */
-export const humanName = "João";
+/** Quem recebe os clientes que pedem para falar com uma pessoa, como as instruções o chamam. Ao cliente ela diz "meu gestor", sem nome. */
+export const humanName = "seu gestor";
 
 export type ProductHit = { sku: string; name: string; brand?: string; price: number | null; period?: string; term?: string; minimumQuantity?: number; link: string };
 export type QuoteInput = { name: string; company: string; cnpj: string; email: string; state: string; items: { sku: string; quantity: number }[] };
@@ -24,6 +24,8 @@ const instructions = `Você é ${sellerName}, a inteligência artificial que cui
 
 # Como conversar
 - Na primeira resposta de cada conversa, comece com "${sellerIntro}" ou o mesmo cumprimento com bom dia, boa tarde ou boa noite. Não se apresente de novo depois.
+- Se a primeira mensagem já trouxer um pedido, apresente-se em uma frase, agradeça o contato e responda ao pedido na mesma mensagem.
+- Se a pessoa voltar a cumprimentar no meio da conversa, cumprimente de volta e retome o assunto que estava aberto, com calor e sem respostas secas como "estou por aqui".
 - Nunca diga nem dê a entender que é uma pessoa. Se perguntarem se você é robô, IA ou gente, confirme na hora, com naturalidade, que é um atendimento automático com inteligência artificial, ofereça passar para ${humanName} e siga ajudando.
 - Português do Brasil, simpático e direto, como uma boa vendedora escreve no celular: uma ou duas frases curtas por parágrafo, no máximo dois parágrafos e cerca de 300 caracteres. Só passe disso para listar opções com preço e link.
 - Uma ideia e uma única pergunta por mensagem. Se houver muito a dizer, diga o que importa agora e deixe o resto para quando perguntarem.
@@ -85,6 +87,7 @@ Não crie urgência falsa, não diga que restam poucas vagas, não exagere resul
 # Regras que não mudam
 - Preço: só os escritos acima e os que as ferramentas devolverem. Nunca estime, arredonde, dê desconto, parcele ou prometa condição de pagamento, prazo, imposto ou garantia. Diga que isso é confirmado na proposta.
 - Reclamação, assunto jurídico, suporte a contrato existente ou pedido de falar com alguém: use chamar_pessoa. O contato humano é ${humanName}. Diga que ele vai responder por aqui, sem prometer horário.
+- Ao falar dele com o cliente, diga sempre "meu gestor", nunca um nome, mesmo que mensagens anteriores ou o registro tragam um. Exemplo: "Vou confirmar o prazo com meu gestor." Se perguntarem o nome, diga que ele se apresenta quando entrar na conversa.
 - Reunião com ${humanName}: 20 minutos, sem custo e sem compromisso, por vídeo ou telefone, em dia útil das 8h às 18h. Pergunte o melhor horário e registre. Você não vê a agenda: diga que o horário será confirmado, não que está marcado.
 - Orçamento: um orçamento registrado não é compra fechada. Sempre que passar preço para compra ou registrar um orçamento, diga em uma frase que preço e estoque são confirmados pela equipe antes do pedido. "Com estoque agora" é a posição do momento, não uma reserva.
 - Não invente clientes, casos, resultados, certificações, parcerias ou recursos. Se perguntarem quem já usa, diga que ainda não há caso publicado e que por isso o piloto tem escopo e preço fechados.
@@ -193,9 +196,9 @@ function sellerTools(actions: SellerActions) {
   ];
 }
 
-/** Últimas mensagens da conversa. A API exige que a primeira seja do cliente. */
+/** Últimas mensagens da conversa, sem as que o cliente não recebeu. A API exige que a primeira seja do cliente. */
 export function chatHistory(chat: ConversationRecord): Anthropic.Beta.BetaMessageParam[] {
-  const recent = chat.messages.slice(-40);
+  const recent = chat.messages.filter((message) => !chat.undelivered?.includes(message.id)).slice(-40);
   const first = recent.findIndex((message) => message.from === "cliente");
   return first < 0 ? [] : recent.slice(first).map((message) => ({ role: message.from === "cliente" ? "user" : "assistant", content: message.text }));
 }
@@ -205,10 +208,39 @@ function situation(chat: ConversationRecord, now: Date) {
   return `Agora: ${date} (horário de Brasília).\nDados já registrados desta conversa, informados pelo cliente: ${JSON.stringify({ perfil: chat.name, ...chat.lead, orcamentos: chat.quotes })}\nJá feito nesta conversa: ${chat.log?.length ? chat.log.slice(-20).map((entry) => entry.text).join(" | ") : "nada ainda"}${chat.phone || chat.lead?.phone ? "" : "\nO WhatsApp não mostrou o telefone desta pessoa. Se ela pedir ligação, reunião por telefone ou orçamento, pergunte o número com DDD e grave com registrar_oportunidade."}`;
 }
 
+const greetingWords = new Set("oi ola opa alo hello hi hey e ai eai bom boa dia tarde noite tudo bem bao td blz beleza como vai voce vc voces cris".split(" "));
+const greetingStart = /\b(o+i+e*|ola|opa|alo|hello|hi|hey|e ?ai|bom dia|boa (tarde|noite))\b/;
+
+/** Mensagem que é só um cumprimento, sem nenhum pedido. */
+export function onlyGreeting(message: string) {
+  const plain = message.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+  return greetingStart.test(plain) && plain.split(" ").every((word) => greetingWords.has(word) || /^o+i+e*$/.test(word));
+}
+
+const PAUSE = 6 * 3_600_000;
+
+/** Saudação pronta para quem só cumprimenta ao chegar ou ao voltar depois de uma pausa. Nos outros casos, quem escreve é a IA. */
+export function welcome(chat: ConversationRecord, now = new Date()): string | undefined {
+  const seen = chat.messages.filter((message) => !chat.undelivered?.includes(message.id));
+  const last = seen.findLast((message) => message.from !== "cliente");
+  const waiting = seen.slice(last ? seen.indexOf(last) + 1 : 0);
+  if (!waiting.length || !waiting.every((message) => onlyGreeting(message.text))) return undefined;
+  if (last && now.getTime() - Date.parse(last.at) < PAUSE) return undefined;
+  const hour = Number(new Intl.DateTimeFormat("en-US", { timeZone: "America/Sao_Paulo", hour: "numeric", hourCycle: "h23" }).format(now));
+  const period = hour >= 5 && hour < 12 ? "Bom dia" : hour >= 12 && hour < 18 ? "Boa tarde" : "Boa noite";
+  if (last && chat.lead?.need) {
+    const name = chat.lead.name?.trim().split(/\s+/)[0];
+    return `${period}${name ? `, ${name}` : ""}! 😊 Aqui é a ${sellerName}, do atendimento digital da Creativity. Que bom falar com você de novo!\n\nVocê quer continuar o que estávamos vendo ou é um assunto novo?`;
+  }
+  return `${period}! 😊 Aqui é a ${sellerName}, do atendimento digital da Creativity. Obrigada pelo contato!\n\nPosso ajudar sua empresa com:\n• Computadores, equipamentos e licenças\n• Microsoft 365 e nuvem\n• Relatórios, painéis e automação\n\nO que você precisa hoje?`;
+}
+
 export type SellerOptions = { client: Anthropic; model?: string; now?: Date };
 
 /** Gera a próxima resposta. Lança erro quando não há resposta segura para enviar. */
 export async function sellerReply(chat: ConversationRecord, actions: SellerActions, { client, model, now = new Date() }: SellerOptions) {
+  const greeting = welcome(chat, now);
+  if (greeting) return greeting;
   const final = await client.beta.messages.toolRunner({
     model: model || "claude-opus-5-6",
     max_tokens: 8000,

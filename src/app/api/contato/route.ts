@@ -1,9 +1,10 @@
 import { after, NextResponse } from "next/server";
 import { company } from "@/config/company";
 import { parseContact } from "@/lib/contact";
-import { contactNotice, sendNotice } from "@/lib/notify";
+import { contactNotice } from "@/lib/notify";
 import { createIpLimiter } from "@/lib/rate-limit";
 import { addContact } from "@/lib/store/storage";
+import { notifyTeam } from "@/lib/whatsapp/service";
 
 export const dynamic = "force-dynamic";
 
@@ -22,6 +23,6 @@ export async function POST(request: Request) {
     console.error("[contato] falha ao gravar:", (error as NodeJS.ErrnoException).code ?? "erro");
     return NextResponse.json({ error: "Não foi possível registrar o contato agora." }, { status: 500 });
   }
-  after(() => sendNotice(contactNotice(result.contact, `${company.siteUrl}/loja/admin/contatos`)));
+  after(() => notifyTeam(contactNotice(result.contact, `${company.siteUrl}/loja/admin/contatos`)));
   return NextResponse.json({ ok: true });
 }

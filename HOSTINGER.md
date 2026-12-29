@@ -69,6 +69,7 @@ WHATSAPP_ACCESS_TOKEN=
 WHATSAPP_PHONE_NUMBER_ID=
 WHATSAPP_APP_SECRET=
 WHATSAPP_VERIFY_TOKEN=
+WHATSAPP_NOTIFY_TO=
 ANTHROPIC_API_KEY=
 WHATSAPP_MODEL=
 WHATSAPP_CHAT_LIMIT=
@@ -109,6 +110,7 @@ A assistente responde pela API oficial do WhatsApp (Cloud API da Meta), com inte
 - `WHATSAPP_APP_SECRET`: chave secreta do aplicativo da Meta. Confere a assinatura de cada aviso; sem ela, a rota responde 404.
 - `WHATSAPP_VERIFY_TOKEN`: texto livre, igual ao cadastrado no webhook da Meta.
 - `ANTHROPIC_API_KEY`: chave da conta em platform.claude.com. O uso é cobrado à parte do plano do Claude; defina um limite mensal lá.
+- `WHATSAPP_NOTIFY_TO` (opcional): celular com DDD que recebe os avisos da equipe pelo próprio WhatsApp da empresa. Até 24 horas depois da última mensagem desse celular o aviso vai como texto; fora disso, usa o modelo `aviso_equipe`, que precisa estar aprovado na Meta e ter forma de pagamento cadastrada.
 - `WHATSAPP_MODEL` (opcional): modelo da IA. O padrão é `claude-opus-5-6`, que exige retenção de dados de 30 dias na Anthropic.
 - `WHATSAPP_CHAT_LIMIT` e `WHATSAPP_DAILY_LIMIT` (opcionais): respostas automáticas em 24 horas por conversa (40) e no total (300).
 

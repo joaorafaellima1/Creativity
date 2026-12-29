@@ -208,6 +208,8 @@ export type ConversationRecord = {
   /** Motivo pelo qual a conversa precisa de uma pessoa. */
   attention?: string;
   lastError?: string;
+  /** Mensagens nossas que o WhatsApp não entregou: o cliente nunca as viu. */
+  undelivered?: string[];
 };
 
 const CHATS = "conversas-whatsapp.json";

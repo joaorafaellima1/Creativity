@@ -4,10 +4,11 @@ import { createHmac } from "node:crypto";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import Anthropic from "@anthropic-ai/sdk";
-import { parseWebhook, sendText, validMetaSignature, whatsappConfig } from "../src/lib/whatsapp/cloud-api.ts";
+import { parseWebhook, sendTemplate, sendText, validMetaSignature, whatsappConfig } from "../src/lib/whatsapp/cloud-api.ts";
 import { apology, isPending, respond, resumeStalled, windowOpen } from "../src/lib/whatsapp/engine.ts";
-import { chatHistory, sellerReply } from "../src/lib/whatsapp/seller.ts";
+import { chatHistory, onlyGreeting, sellerReply, welcome } from "../src/lib/whatsapp/seller.ts";
 import { chatNotice } from "../src/lib/notify.ts";
+import { isTeam, sendTeamWhatsapp, teamPhone } from "../src/lib/whatsapp/team.ts";
 import * as storage from "../src/lib/store/storage.ts";
 
 const now = () => new Date().toISOString();
@@ -206,6 +207,8 @@ test("vendedora: usa as ferramentas, limpa os dados e responde", async () => {
   assert.match(requests[0].system[0].text, /Oi, aqui é a Cris, do atendimento digital da Creativity/);
   assert.match(requests[0].system[0].text, /confirme na hora.*atendimento automático com inteligência artificial/);
   assert.doesNotMatch(requests[0].system[0].text, /assistente virtual/);
+  assert.match(requests[0].system[0].text, /diga sempre "meu gestor"/);
+  assert.doesNotMatch(JSON.stringify([requests[0].system[0], requests[0].tools]), /João/);
   assert.match(JSON.stringify(requests[1].messages), /Notebook/);
   // A parte fixa das instruções não muda entre pedidos; é ela que fica em cache.
   assert.equal(requests[0].system[0].text, requests[2].system[0].text);
@@ -249,4 +252,61 @@ test("vendedora recebe o que já fez, para não se contradizer sobre avisos à e
   const { client, requests } = fakeClient([[[{ type: "text", text: "ok" }], "end_turn"]]);
   await sellerReply({ ...chat, log: [{ at: now(), text: "Equipe avisada. Falar com uma pessoa: desconto" }] }, {}, { client });
   assert.match(requests[0].system[1].text, /Já feito nesta conversa: Equipe avisada\. Falar com uma pessoa: desconto/);
+});
+
+test("aviso à equipe: texto dentro das 24 horas, modelo fora, e nunca lança erro", async (t) => {
+  t.mock.method(console, "error", () => {});
+  assert.equal(teamPhone("(43) 99999-0001"), "554399990001");
+  assert.equal(teamPhone("5543999990001"), "554399990001");
+  assert.equal(teamPhone("554399990001"), "554399990001");
+  const chat = (at) => ({ id: "c", phone: "554399990001", createdAt: at, updatedAt: at, mode: "ia", messages: [{ id: "1", at, from: "cliente", text: "Oi" }] });
+  const client = { ...chat(now()), phone: "5511900000002", name: "Ana\nMaria", lead: { company: "Acme", summary: "Quer\n\n    painel" } };
+  const notice = chatNotice(client, "Reunião pedida: terça", "https://example.com/painel");
+  const run = async (chats, over = {}) => {
+    const out = [];
+    const ok = await sendTeamWhatsapp(notice, { to: "43999990001", list: async () => chats, windowOpen, text: async (to, text) => out.push(["texto", to.phone, text]), template: async (to, values) => out.push(["modelo", to.phone, values]), ...over });
+    return { ok, out };
+  };
+  const inside = await run([chat(now())]);
+  assert.deepEqual(inside.out[0].slice(0, 2), ["texto", "554399990001"]);
+  assert.match(inside.out[0][2], /Reunião pedida: terça[\s\S]*Ana Maria, Acme[\s\S]*Quer painel[\s\S]*example\.com\/painel/);
+  const outside = await run([chat(new Date(Date.now() - 25 * 3_600_000).toISOString())]);
+  assert.deepEqual(outside.out, [["modelo", "554399990001", ["Ana Maria, Acme, +5511900000002", "Reunião pedida: terça"]]]);
+  assert.equal((await run([])).out[0][0], "modelo");
+  assert.deepEqual(await run([], { to: "" }), { ok: false, out: [] });
+  assert.equal((await run([], { template: async () => { throw new Error("x"); } })).ok, false);
+});
+
+test("mensagem não entregue não conta como já dita ao cliente", () => {
+  const messages = [{ id: "1", at: now(), from: "cliente", text: "Oi" }, { id: "2", at: now(), from: "ia", text: "Oi, aqui é a Cris" }, { id: "3", at: now(), from: "cliente", text: "Oi?" }];
+  assert.equal(chatHistory({ messages }).length, 3);
+  assert.deepEqual(chatHistory({ messages, undelivered: ["2"] }).map((entry) => entry.role), ["user", "user"]);
+  assert.equal(parseWebhook(event([], { statuses: [{ id: "2", status: "failed", recipient_id: "5543900000001", errors: [{ code: 1 }] }] }), "111").failures[0].id, "2");
+});
+
+test("saudação: pronta para quem só cumprimenta, e a IA cuida do resto", async () => {
+  for (const text of ["Oi", "oiii!", "Olá, tudo bem?", "Bom dia", "Boa tarde 😊", "opa, e aí", "Oi Cris"]) assert.equal(onlyGreeting(text), true, text);
+  for (const text of ["Oi, quero um notebook", "Tudo", "sim", "?", "Bom dia! Somos da Ecosun", "dia 10"]) assert.equal(onlyGreeting(text), false, text);
+  const at = new Date("2026-12-29T18:00:00Z");
+  const said = (id, from, text, minutes = 0) => ({ id, from, text, at: new Date(at.getTime() - minutes * 60_000).toISOString() });
+  const first = welcome({ messages: [said("1", "cliente", "Oi")] }, at);
+  assert.match(first, /^Boa tarde! 😊 Aqui é a Cris, do atendimento digital da Creativity/);
+  assert.match(welcome({ messages: [said("1", "cliente", "Oi")] }, new Date("2026-12-29T12:00:00Z")), /^Bom dia/);
+  assert.match(welcome({ messages: [said("1", "cliente", "Oi")] }, new Date("2026-12-30T01:00:00Z")), /^Boa noite/);
+  assert.equal(welcome({ messages: [said("1", "cliente", "Quero um notebook"), said("2", "cliente", "Oi")] }, at), undefined);
+  const again = (minutes, extra = {}) => ({ messages: [said("1", "cliente", "Oi", minutes), said("2", "ia", "Olá", minutes), said("3", "cliente", "Oi")], ...extra });
+  assert.equal(welcome(again(10), at), undefined);
+  assert.equal(welcome(again(10, { undelivered: ["2"] }), at), first);
+  assert.match(welcome(again(600, { lead: { name: "Ana Maria", need: "notebooks" } }), at), /^Boa tarde, Ana! .*de novo!/);
+  assert.equal(await sellerReply({ messages: [said("1", "cliente", "Oi")] }, {}, { client: null, now: at }), first);
+});
+
+test("aviso à equipe: modelo repete com o nono dígito, e telefone oculto não é confundido com a equipe", async (t) => {
+  const tried = [];
+  t.mock.method(globalThis, "fetch", async (_url, init) => { const { to } = JSON.parse(init.body); tried.push(to); return tried.length === 1 ? Response.json({ error: { code: 131030 } }, { status: 400 }) : Response.json({ messages: [{ id: "m" }] }); });
+  await sendTemplate({ token: "t", phoneNumberId: "111", version: "v27.0" }, { phone: "554399990001" }, ["Ana", "Reunião"]);
+  assert.deepEqual(tried, ["554399990001", "5543999990001"]);
+  assert.equal(isTeam("", undefined), false);
+  assert.equal(isTeam("", "43999990001"), false);
+  assert.equal(isTeam("554399990001", "43999990001"), true);
 });
