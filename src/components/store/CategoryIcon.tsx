@@ -1,7 +1,10 @@
 import { createElement } from "react";
-import { HardDrive, KeyRound, Laptop, LayoutGrid, Monitor, Network, Package, Printer, ShieldCheck, Smartphone, Zap } from "lucide-react";
+import { Gamepad2, HardDrive, Headphones, KeyRound, Laptop, LayoutGrid, Monitor, Network, Package, Printer, ShieldCheck, Smartphone, Zap } from "lucide-react";
 
 const categoryIcons: [RegExp, typeof Laptop][] = [
+  // Antes de "switch" e "celular": Nintendo Switch não é switch de rede, e a Ingram cadastra headset como acessório de celular.
+  [/headset|fone de ouvido|lucidsound/i, Headphones],
+  [/nintendo|xbox|playstation|ps5|joy-?con|power ?a\b|acess[oó]rios para games/i, Gamepad2],
   [/notebook|laptop|note /i, Laptop],
   [/tablet|smartphone|celular/i, Smartphone],
   [/monitor|display|tv/i, Monitor],

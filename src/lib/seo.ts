@@ -64,6 +64,7 @@ export function organizationSchema() {
     telephone: `+${company.whatsappNumber}`,
     email: company.email,
     description: company.description,
+    sameAs: [company.linkedin, company.instagram],
   };
 }
 

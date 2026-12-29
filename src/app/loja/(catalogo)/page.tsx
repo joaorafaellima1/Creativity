@@ -58,7 +58,7 @@ export default async function StorePage({ searchParams }: Props) {
       <section className="relative overflow-hidden bg-navy text-white">
         <div aria-hidden className="pointer-events-none absolute -right-32 -top-32 size-96 rounded-full bg-[var(--brand-aqua)] opacity-20 blur-3xl" />
         <div className="site-container relative py-10 md:py-14">
-          <div className="text-white/70 [&_a]:text-white/80 [&_li]:text-white/70"><Breadcrumbs items={[{ label: "Loja" }]} /></div>
+          <Breadcrumbs items={[{ label: "Loja" }]} tone="light" />
           <div className="flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
             <div className="max-w-2xl">
               <p className="site-kicker text-[var(--brand-aqua)]">Loja Creativity</p>
