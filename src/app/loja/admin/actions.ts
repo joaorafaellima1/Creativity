@@ -7,7 +7,10 @@ import { adminCookie, checkPassword, isAdmin, sessionToken } from "@/lib/store/a
 import { saleFromCost } from "@/lib/store/catalog";
 import { getIngramConfig, getIngramQuote } from "@/lib/store/ingram";
 import { prettyBrand, prettyName } from "@/lib/store/text.mjs";
-import { addProposal, type ContactStatus, contactStatusLabel, type QuoteStatus, saveUploadedImage, setManualImage, updateContactStatus, updateQuote } from "@/lib/store/storage";
+import { getCloudConfig } from "@/lib/store/cloud";
+import { customerPayload, orderPayload } from "@/lib/store/cloud-order.mjs";
+import { cloudErrorText, cloudOrderDraft, cloudOrdersEnabled, createCloudCustomer, createCloudOrder, estimateCloudOrder, findCloudCustomer, getCloudOrder } from "@/lib/store/cloud-orders";
+import { addProposal, type ContactStatus, contactStatusLabel, getQuote, type QuoteStatus, saveUploadedImage, setManualImage, updateCloudOrder, updateContactStatus, updateQuote } from "@/lib/store/storage";
 
 let failures: number[] = [];
 
@@ -121,4 +124,70 @@ export async function saveProductImage(_state: { message?: string; error?: strin
     return { message: "Link salvo." };
   }
   return { error: "Escolha um arquivo ou cole um link." };
+}
+
+/** Confere o pedido de nuvem na Ingram: procura o cliente pelo CNPJ e, se ele existir, pede a estimativa. Não cria nada. */
+export async function checkCloudOrder(data: FormData) {
+  if (!(await isAdmin())) redirect("/loja/admin");
+  const id = String(data.get("id") ?? "");
+  const quote = await getQuote(id);
+  const config = getCloudConfig();
+  if (!quote || !config) redirect(`/loja/admin/orcamentos/${id}`);
+  try {
+    const customer = await findCloudCustomer(config, quote.customer.cnpj);
+    const draft = await cloudOrderDraft(quote);
+    let estimate: { total: number; currency: string; at: string } | undefined;
+    if (customer?.id && draft.configured && !draft.missing.length) {
+      estimate = { ...(await estimateCloudOrder(config, orderPayload(quote, draft.lines, customer.id))), at: new Date().toISOString() };
+    }
+    await updateCloudOrder(id, { customerId: customer?.id, customerStatus: customer?.status, estimate, checkedAt: new Date().toISOString(), lastError: undefined },
+      customer?.id ? `Cliente encontrado na Ingram (${customer.id}, ${customer.status ?? "sem status"}).${estimate ? ` Estimativa: ${estimate.currency} ${estimate.total}.` : ""}` : "Cliente ainda não existe na Ingram. Ele será criado no envio.");
+  } catch (error) {
+    await updateCloudOrder(id, { lastError: cloudErrorText(error), checkedAt: new Date().toISOString() }, `Erro ao conferir: ${cloudErrorText(error)}`);
+  }
+  redirect(`/loja/admin/orcamentos/${id}`);
+}
+
+/** Envia o pedido de nuvem para a Ingram: cria o cliente, se faltar, e o pedido. Só com STORE_CLOUD_ORDERS=on. */
+export async function sendCloudOrder(data: FormData) {
+  if (!(await isAdmin())) redirect("/loja/admin");
+  const id = String(data.get("id") ?? "");
+  const quote = await getQuote(id);
+  const config = getCloudConfig();
+  if (!quote || !config) redirect(`/loja/admin/orcamentos/${id}`);
+  if (data.get("confirm") !== "sim" || !cloudOrdersEnabled() || quote.cloudOrder?.orderId) redirect(`/loja/admin/orcamentos/${id}`);
+  try {
+    const draft = await cloudOrderDraft(quote);
+    if (!draft.configured || draft.missing.length) throw new Error(draft.configured ? draft.missing.join(" ") : "Ingram Cloud não configurada");
+    let customerId = quote.cloudOrder?.customerId ?? (await findCloudCustomer(config, quote.customer.cnpj))?.id;
+    if (!customerId) {
+      const created = await createCloudCustomer(config, customerPayload(quote));
+      if (!created.id) throw new Error("A Ingram não devolveu o código do cliente");
+      customerId = created.id;
+      await updateCloudOrder(id, { customerId, customerStatus: created.status }, `Cliente criado na Ingram (${created.id}, ${created.status ?? "sem status"}).`);
+    }
+    const order = await createCloudOrder(config, orderPayload(quote, draft.lines, customerId));
+    await updateCloudOrder(id, { customerId, orderId: order.id, orderStatus: order.status, sentAt: new Date().toISOString(), lastError: undefined }, `Pedido enviado à Ingram: ${order.id ?? "sem número"} (${order.status ?? "sem status"}).`);
+    await updateQuote(id, { status: "em_andamento" });
+  } catch (error) {
+    await updateCloudOrder(id, { lastError: cloudErrorText(error) }, `Erro no envio: ${cloudErrorText(error)}`);
+  }
+  redirect(`/loja/admin/orcamentos/${id}`);
+}
+
+/** Atualiza a situação do pedido de nuvem na Ingram. Só leitura. */
+export async function refreshCloudOrder(data: FormData) {
+  if (!(await isAdmin())) redirect("/loja/admin");
+  const id = String(data.get("id") ?? "");
+  const quote = await getQuote(id);
+  const config = getCloudConfig();
+  if (!quote?.cloudOrder?.orderId || !config) redirect(`/loja/admin/orcamentos/${id}`);
+  try {
+    const order = await getCloudOrder(config, quote.cloudOrder.orderId);
+    const changed = order.status !== quote.cloudOrder.orderStatus;
+    await updateCloudOrder(id, { orderStatus: order.status, checkedAt: new Date().toISOString(), lastError: undefined }, changed ? `Situação na Ingram: ${order.status}.` : undefined);
+  } catch (error) {
+    await updateCloudOrder(id, { lastError: cloudErrorText(error) }, `Erro ao consultar: ${cloudErrorText(error)}`);
+  }
+  redirect(`/loja/admin/orcamentos/${id}`);
 }

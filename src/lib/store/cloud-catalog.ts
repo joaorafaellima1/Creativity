@@ -1,6 +1,9 @@
 import { categoryMargins } from "@/data/store-margins";
 import { CloudError, getCloudConfig, listCloudProducts, type CloudApiProduct } from "@/lib/store/cloud";
+import { MICROSOFT_NAME, MICROSOFT_SERVICE } from "@/lib/store/cloud-labels";
 import { getUsdRate, type UsdRate } from "@/lib/store/fx";
+
+export { MICROSOFT_NAME, MICROSOFT_SERVICE };
 import { markupFor, parseMarkup, salePrice } from "@/lib/store/pricing.mjs";
 
 export type CloudProduct = {
@@ -37,9 +40,6 @@ function termLabel(term?: CloudApiProduct["subscriptionPeriod"]) {
   return undefined;
 }
 
-export const MICROSOFT_SERVICE = "Microsoft 365 e licenças Microsoft";
-// A Ingram coloca as licenças Microsoft NCE no catálogo próprio ("inhouse-products"), junto com outros fabricantes.
-const MICROSOFT_NAME = /^(microsoft|office 365|exchange|sharepoint|onedrive|teams|dynamics 365|power (bi|apps|automate|pages)|windows|project|visio|copilot|defender|intune|entra|enterprise mobility)/i;
 
 /** Nome de serviço amigável: a Ingram chama o catálogo próprio de "inhouse-products". */
 export const serviceLabel = (service: string) => (service === "inhouse-products" ? "Outros softwares" : service);

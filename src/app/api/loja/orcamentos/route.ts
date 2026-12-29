@@ -4,6 +4,7 @@ import { quoteNotice, sendNotice } from "@/lib/notify";
 import { createIpLimiter } from "@/lib/rate-limit";
 import { quoteSnapshot } from "@/lib/store/catalog";
 import { isValidCnpj, normalizeState } from "@/lib/store/cnpj.mjs";
+import { cleanDomainPrefix, splitName } from "@/lib/store/cloud-order.mjs";
 import { addQuote } from "@/lib/store/storage";
 
 export const dynamic = "force-dynamic";
@@ -49,6 +50,25 @@ export async function POST(request: Request) {
   const physical = [...new Set(items.filter((item) => !item.sku.startsWith("nuvem-")).map((item) => item.sku))];
   const snapshot = await quoteSnapshot(physical, state).catch(() => new Map<string, { price: number | null; cost: number | null; inStock: boolean }>());
   const endUserInput = (body.endUser ?? undefined) as Record<string, unknown> | undefined;
+  // Dados para ativar as assinaturas de nuvem: só são guardados se o orçamento tiver item de nuvem.
+  const cloudInput = (body.cloud ?? undefined) as Record<string, unknown> | undefined;
+  const hasCloud = items.some((item) => item.sku.startsWith("nuvem-"));
+  const signer = splitName(customer.name);
+  const cloud = hasCloud && cloudInput && text(cloudInput.street, 160)
+    ? {
+        tenant: cloudInput.tenant === "existing" ? ("existing" as const) : ("new" as const),
+        domainPrefix: cloudInput.tenant === "existing" ? undefined : cleanDomainPrefix(cloudInput.domainPrefix) || undefined,
+        msAccountId: cloudInput.tenant === "existing" ? text(cloudInput.msAccountId, 120) || undefined : undefined,
+        street: text(cloudInput.street, 160),
+        district: text(cloudInput.district, 80) || undefined,
+        city: text(cloudInput.city, 80),
+        state: normalizeState(text(cloudInput.state, 2)),
+        postalCode: text(cloudInput.postalCode, 9).replace(/\D/g, ""),
+        signer: { ...signer, email: customer.email, phone: customer.phone },
+        // A data do aceite é a do servidor, no momento em que o pedido chegou.
+        mcaAcceptedAt: cloudInput.mcaAccepted === true ? new Date().toISOString() : undefined,
+      }
+    : undefined;
   const record = await addQuote({
     channel: text(body.channel, 20) || "site",
     state,
@@ -56,6 +76,7 @@ export async function POST(request: Request) {
     endUser: endUserInput && text(endUserInput.company, 120)
       ? { company: text(endUserInput.company, 120), cnpj: text(endUserInput.cnpj, 18), contact: text(endUserInput.contact, 100), email: text(endUserInput.email, 254) }
       : undefined,
+    cloud,
     lines: items.map((item) => {
       const live = snapshot.get(item.sku);
       return { sku: item.sku, name: item.name, quantity: item.quantity, shownPrice: item.shownPrice, price: live?.price ?? item.shownPrice, cost: live?.cost ?? null, inStock: live?.inStock };

@@ -4,7 +4,9 @@ import { ArrowLeft, Mail, MessageCircle } from "lucide-react";
 import { priceBRL } from "@/lib/format";
 import { isAdmin } from "@/lib/store/admin";
 import { getQuote, quoteStatusLabel, quoteTotals, type QuoteStatus } from "@/lib/store/storage";
+import { Suspense } from "react";
 import { saveQuote } from "../../actions";
+import { CloudOrderPanel } from "./CloudOrderPanel";
 
 export const dynamic = "force-dynamic";
 
@@ -79,6 +81,11 @@ export default async function AdminQuotePage({ params }: Props) {
           </form>
         </div>
       </div>
+      {quote.lines.some((line) => line.sku.startsWith("nuvem-")) && (
+        <Suspense fallback={<p className="mt-6 text-sm text-neutral-700">Montando o pedido de nuvem…</p>}>
+          <CloudOrderPanel quote={quote} />
+        </Suspense>
+      )}
     </div>
   );
 }

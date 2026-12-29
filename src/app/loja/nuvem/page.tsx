@@ -115,7 +115,7 @@ export default async function CloudStorePage({ searchParams }: Props) {
                     <div className="mt-auto pt-4">
                       <p className="text-2xl font-semibold tracking-tight text-ink">{product.price !== null ? priceBRL(product.price) : "Sob consulta"}</p>
                       {product.price !== null && <p className="text-xs text-neutral-600">por licença, {product.period}{product.term ? ` · ${product.term}` : ""}</p>}
-                      <AddToQuoteButton product={{ sku: product.sku, name: `${product.name} (${product.period}${product.term ? `, ${product.term}` : ""})`, brand: serviceLabel(product.service), price: product.price }} />
+                      <AddToQuoteButton product={{ sku: product.sku, name: `${product.name} (${product.period}${product.term ? `, ${product.term}` : ""})`, brand: serviceLabel(product.service), price: product.price }} initialQuantity={product.minimumQuantity} />
                     </div>
                   </li>
                 ))}

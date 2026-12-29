@@ -8,7 +8,7 @@
 
 import { catalogStore, HOUR } from "@/lib/store/persistent";
 
-type CloudConfig = { baseUrl: string; username: string; password: string; subscriptionKey: string; marketplace: string; clientId?: string };
+export type CloudConfig = { baseUrl: string; username: string; password: string; subscriptionKey: string; marketplace: string; clientId?: string };
 
 export type CloudApiProduct = {
   mpn?: string;
@@ -80,11 +80,14 @@ async function getToken(config: CloudConfig) {
   return cachedToken.value;
 }
 
-async function cloudFetch<T>(config: CloudConfig, path: string, timeoutMs = 60_000): Promise<T> {
+export async function cloudFetch<T>(config: CloudConfig, path: string, timeoutMs = 60_000, body?: unknown): Promise<T> {
   const token = await getToken(config);
   const response = await fetch(new URL(path, config.baseUrl), {
+    method: body === undefined ? "GET" : "POST",
+    body: body === undefined ? undefined : JSON.stringify(body),
     headers: {
       Accept: "application/json",
+      ...(body === undefined ? {} : { "Content-Type": "application/json" }),
       Authorization: `Bearer ${token}`,
       "X-Subscription-Key": config.subscriptionKey,
       ...(config.clientId ? { "X-Client-Id": config.clientId } : {}),
@@ -108,7 +111,9 @@ async function loadAllProducts(config: CloudConfig) {
   const products = [...(first.data ?? [])];
   // Até 6 páginas ao mesmo tempo, para não sobrecarregar a API.
   for (let index = 0; index < offsets.length; index += 6) {
-    const pages = await Promise.all(offsets.slice(index, index + 6).map((offset) => cloudFetch<{ data?: CloudApiProduct[] }>(config, `products?offset=${offset}&limit=${PAGE}`)));
+    // Uma página que falha é tentada mais uma vez antes de desistir da lista inteira.
+    const page = (offset: number) => cloudFetch<{ data?: CloudApiProduct[] }>(config, `products?offset=${offset}&limit=${PAGE}`);
+    const pages = await Promise.all(offsets.slice(index, index + 6).map((offset) => page(offset).catch(() => page(offset))));
     for (const page of pages) products.push(...(page.data ?? []));
   }
   // Guarda só os campos que a loja usa.

@@ -8,6 +8,7 @@ import { company, createWhatsappUrl } from "@/config/company";
 import { trackEvent } from "@/lib/analytics";
 import { priceBRL } from "@/lib/format";
 import { formatCnpj, isValidCnpj } from "@/lib/store/cnpj.mjs";
+import { MICROSOFT_SERVICE } from "@/lib/store/cloud-labels";
 import { cartTotal, clearCart, setQuantity, useQuoteCart, type CartItem } from "@/components/store/quoteCart";
 
 const configuredEndpoint = process.env.NEXT_PUBLIC_CONTACT_FORM_ENDPOINT?.trim();
@@ -27,6 +28,9 @@ async function registerQuote(data: FormData, items: CartItem[], channel: string)
       body: JSON.stringify({
         channel,
         customer: { name: field("name"), company: field("company"), cnpj: field("cnpj"), email: field("email"), phone: field("phone"), city: field("city"), notes: field("notes") },
+        cloud: field("cloudStreet")
+          ? { tenant: field("cloudTenant") === "existing" ? "existing" : "new", domainPrefix: field("cloudDomain"), msAccountId: field("cloudAccount"), street: field("cloudStreet"), district: field("cloudDistrict"), city: field("cloudCity"), state: field("cloudState"), postalCode: field("cloudPostalCode"), mcaAccepted: data.get("cloudMca") === "aceito" }
+          : undefined,
         endUser: field("endUserCompany") ? { company: field("endUserCompany"), cnpj: field("endUserCnpj"), contact: field("endUserContact"), email: field("endUserEmail") } : undefined,
         items: items.map((item) => ({ sku: item.sku, name: item.name, quantity: item.quantity, price: item.price, state: item.state })),
       }),
@@ -57,6 +61,9 @@ export function QuoteRequest() {
   const [cnpj, setCnpj] = useState("");
   const [endUserCnpj, setEndUserCnpj] = useState("");
   const needsEndUser = items.some((item) => item.endUserRequired);
+  const hasCloud = items.some((item) => item.sku.startsWith("nuvem-"));
+  const hasMicrosoft = items.some((item) => item.sku.startsWith("nuvem-") && item.brand === MICROSOFT_SERVICE);
+  const [tenant, setTenant] = useState<"new" | "existing">("new");
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -188,6 +195,44 @@ export function QuoteRequest() {
               <Field label="CNPJ"><input className={inputClass} name="endUserCnpj" inputMode="numeric" maxLength={18} onChange={(event) => setEndUserCnpj(formatCnpj(event.target.value))} placeholder="00.000.000/0000-00" value={endUserCnpj} /></Field>
               <Field label="Contato"><input className={inputClass} name="endUserContact" maxLength={100} /></Field>
               <Field label="E-mail"><input className={inputClass} name="endUserEmail" type="email" maxLength={254} /></Field>
+            </div>
+          </fieldset>
+        )}
+        {hasCloud && (
+          <fieldset className="mt-6 rounded-md border border-blue-200 bg-blue-50/50 p-4">
+            <legend className="px-1 text-sm font-semibold text-ink">Ativação das assinaturas</legend>
+            <p className="text-sm leading-6 text-neutral-700">Com estes dados, a Creativity faz o pedido no distribuidor sem precisar pedir nada de novo. O responsável pelo contrato é a pessoa informada acima (nome, e-mail e telefone).</p>
+            <div className="mt-4 grid gap-4">
+              <Field label="Endereço (rua e número)" required><input className={inputClass} name="cloudStreet" autoComplete="street-address" maxLength={160} required /></Field>
+              <Field label="Bairro"><input className={inputClass} name="cloudDistrict" maxLength={80} /></Field>
+              <div className="grid gap-4 sm:grid-cols-[1fr_6rem]">
+                <Field label="Cidade" required><input className={inputClass} name="cloudCity" autoComplete="address-level2" maxLength={80} required /></Field>
+                <Field label="UF" required><input className={`${inputClass} uppercase`} name="cloudState" autoComplete="address-level1" maxLength={2} minLength={2} pattern="[A-Za-z]{2}" required /></Field>
+              </div>
+              <Field label="CEP" required><input className={inputClass} name="cloudPostalCode" autoComplete="postal-code" inputMode="numeric" maxLength={9} pattern="\d{5}-?\d{3}" placeholder="00000-000" required /></Field>
+              {hasMicrosoft && (
+                <>
+                  <div className="text-sm font-semibold text-ink">
+                    Conta Microsoft da empresa
+                    <label className="mt-2 flex items-center gap-2 font-normal"><input checked={tenant === "new"} className="size-4 accent-blue-700" name="cloudTenant" onChange={() => setTenant("new")} type="radio" value="new" /> Criar uma conta nova</label>
+                    <label className="mt-1 flex items-center gap-2 font-normal"><input checked={tenant === "existing"} className="size-4 accent-blue-700" name="cloudTenant" onChange={() => setTenant("existing")} type="radio" value="existing" /> Já temos Microsoft 365 ou Azure</label>
+                  </div>
+                  {tenant === "new" ? (
+                    <Field label="Nome do domínio da conta nova" required>
+                      <span className="mt-2 flex items-center gap-2"><input className={`${inputClass} mt-0`} name="cloudDomain" maxLength={27} pattern="[A-Za-z0-9]{3,27}" placeholder="suaempresa" required /><span className="shrink-0 font-normal text-neutral-700">.onmicrosoft.com</span></span>
+                    </Field>
+                  ) : (
+                    <Field label="Domínio da conta atual (ex.: suaempresa.onmicrosoft.com)" required><input className={inputClass} name="cloudAccount" maxLength={120} required /></Field>
+                  )}
+                  <div className="flex items-start gap-3">
+                    <input className="mt-1 size-5 shrink-0 accent-blue-700" id="cloud-mca" name="cloudMca" required type="checkbox" value="aceito" />
+                    <p className="text-sm leading-6 text-neutral-700">
+                      <label htmlFor="cloud-mca">Li e aceito, em nome da empresa, o</label>{" "}
+                      <a className="font-semibold text-blue-700 underline" href="https://www.microsoft.com/licensing/docs/customeragreement" rel="noopener noreferrer" target="_blank">Contrato de Cliente da Microsoft</a>.
+                    </p>
+                  </div>
+                </>
+              )}
             </div>
           </fieldset>
         )}
