@@ -163,7 +163,9 @@ test("vendedora: usa as ferramentas, limpa os dados e responde", async () => {
   assert.equal(quotes[0].name, "Ana x");
   assert.equal(leads[0].meeting, "terça, 10h");
   assert.equal(requests[0].messages[0].role, "user");
-  assert.match(requests[0].system[0].text, /assistente virtual/);
+  assert.match(requests[0].system[0].text, /Oi, aqui é a Cris, do atendimento digital da Creativity/);
+  assert.match(requests[0].system[0].text, /confirme na hora.*atendimento automático com inteligência artificial/);
+  assert.doesNotMatch(requests[0].system[0].text, /assistente virtual/);
   assert.match(JSON.stringify(requests[1].messages), /Notebook/);
   // A parte fixa das instruções não muda entre pedidos; é ela que fica em cache.
   assert.equal(requests[0].system[0].text, requests[2].system[0].text);
@@ -201,4 +203,10 @@ test("a prova de vendas roda uma por vez, guarda resultados e erro técnico repr
   assert.deepEqual(trial.pending, []);
   assert.equal(trial.results["esta-caro"].passed, false);
   assert.match(trial.results["esta-caro"].falhas[0], /sem crédito/);
+});
+
+test("vendedora recebe o que já fez, para não se contradizer sobre avisos à equipe", async () => {
+  const { client, requests } = fakeClient([[[{ type: "text", text: "ok" }], "end_turn"]]);
+  await sellerReply({ ...chat, log: [{ at: now(), text: "Equipe avisada. Falar com uma pessoa: desconto" }] }, {}, { client });
+  assert.match(requests[0].system[1].text, /Já feito nesta conversa: Equipe avisada\. Falar com uma pessoa: desconto/);
 });

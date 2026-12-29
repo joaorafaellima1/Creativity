@@ -20,8 +20,10 @@ const limit = (value: string | undefined, fallback: number) => {
   return Number.isInteger(number) && number > 0 ? number : fallback;
 };
 
+const done = (chat: ConversationRecord, text: string) => ({ log: [...(chat.log ?? []), { at: new Date().toISOString(), text }].slice(-50) });
+
 async function flag(id: string, reason: string) {
-  await updateConversation(id, () => ({ attention: reason }));
+  await updateConversation(id, (chat) => ({ attention: reason, ...done(chat, `Equipe avisada. ${reason}`) }));
   const chat = await getConversation(id);
   if (chat) await sendNotice(chatNotice(chat, reason, panelUrl(id)));
 }
@@ -73,7 +75,7 @@ function actionsFor(id: string): SellerActions {
         customer: { name: input.name, company: input.company, cnpj: formatCnpj(input.cnpj), email: input.email, phone: `+${chat.phone}` },
         lines,
       });
-      await updateConversation(id, (current) => ({ quotes: [...(current.quotes ?? []), quote.number], lead: { ...current.lead, name: input.name, company: input.company, email: input.email, stage: "orcamento" } }));
+      await updateConversation(id, (current) => ({ quotes: [...(current.quotes ?? []), quote.number], ...done(current, `Orçamento ${quote.number} criado`), lead: { ...current.lead, name: input.name, company: input.company, email: input.email, stage: "orcamento" } }));
       await sendNotice(quoteNotice(quote, `${company.siteUrl}/loja/admin/orcamentos/${quote.id}`));
       return { number: quote.number, total: Math.round(lines.reduce((sum, line) => sum + line.price! * line.quantity, 0) * 100) / 100 };
     },
