@@ -9,7 +9,7 @@ import { addQuote, getConversation, listConversations, updateConversation, type 
 import { markReading, sendTemplate, sendText, whatsappConfig } from "@/lib/whatsapp/cloud-api";
 import { windowOpen, type EngineDeps } from "@/lib/whatsapp/engine";
 import { sellerReply, type SellerActions } from "@/lib/whatsapp/seller";
-import { sendTeamWhatsapp, teamPhone } from "@/lib/whatsapp/team";
+import { isTeam, sendTeamWhatsapp } from "@/lib/whatsapp/team";
 
 export const panelUrl = (id: string) => `${company.siteUrl}/loja/admin/whatsapp/${id}`;
 
@@ -35,7 +35,7 @@ export async function notifyTeam(notice: Notice) {
 export async function recordFailure(chat: ConversationRecord, code: string, messageId?: string) {
   const reason = "Uma mensagem não foi entregue pelo WhatsApp.";
   await updateConversation(chat.id, (current) => ({ attention: reason, lastError: `Entrega: código ${code}`, ...(messageId ? { undelivered: [...new Set([...(current.undelivered ?? []), messageId])].slice(-50) } : {}) }));
-  if (teamPhone(chat.phone) !== teamPhone(process.env.WHATSAPP_NOTIFY_TO)) await notifyTeam(chatNotice(chat, reason, panelUrl(chat.id)));
+  if (!isTeam(chat.phone, process.env.WHATSAPP_NOTIFY_TO)) await notifyTeam(chatNotice(chat, reason, panelUrl(chat.id)));
 }
 
 const limit = (value: string | undefined, fallback: number) => {

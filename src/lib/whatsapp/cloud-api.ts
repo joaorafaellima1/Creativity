@@ -106,15 +106,20 @@ async function call(config: WhatsappConfig, body: Record<string, unknown>) {
 /** A Meta entrega celulares do Brasil sem o nono dígito. Devolve o número com ele, quando falta. */
 export const withNinthDigit = (phone: string) => /^55\d{2}[6-9]\d{7}$/.test(phone) ? `${phone.slice(0, 4)}9${phone.slice(4)}` : phone;
 
+/** 131030: fora da lista do número de teste, onde o celular está cadastrado com o nono dígito. Só nesse caso tenta com ele. */
+async function withRetry<T>(phone: string, send: (phone: string) => Promise<T>) {
+  try {
+    return await send(phone);
+  } catch (error) {
+    const full = withNinthDigit(phone);
+    if (full === phone || !(error instanceof Error && error.message.endsWith("código 131030"))) throw error;
+    return send(full);
+  }
+}
+
 /** O limite do WhatsApp é de 4.096 caracteres por mensagem. */
 export async function sendText(config: WhatsappConfig, to: Contact, text: string) {
-  const send = (phone: string) => call(config, { recipient_type: "individual", ...(phone ? { to: phone } : { recipient: to.userId }), type: "text", text: { body: text.slice(0, 4000), preview_url: false } });
-  const data = await send(to.phone).catch((error) => {
-    // 131030: fora da lista do número de teste, onde o celular está cadastrado com o nono dígito.
-    const full = withNinthDigit(to.phone);
-    if (full === to.phone || !(error instanceof Error && error.message.endsWith("código 131030"))) throw error;
-    return send(full);
-  });
+  const data = await withRetry(to.phone, (phone) => call(config, { recipient_type: "individual", ...(phone ? { to: phone } : { recipient: to.userId }), type: "text", text: { body: text.slice(0, 4000), preview_url: false } }));
   return data?.messages?.[0]?.id ?? crypto.randomUUID();
 }
 
@@ -122,7 +127,7 @@ export async function sendText(config: WhatsappConfig, to: Contact, text: string
 export const teamTemplate = { name: "aviso_equipe", language: "pt_BR" };
 
 export async function sendTemplate(config: WhatsappConfig, to: Contact, values: string[]) {
-  await call(config, { recipient_type: "individual", to: to.phone, type: "template", template: { name: teamTemplate.name, language: { code: teamTemplate.language }, components: [{ type: "body", parameters: values.map((text) => ({ type: "text", text })) }] } });
+  await withRetry(to.phone, (phone) => call(config, { recipient_type: "individual", to: phone, type: "template", template: { name: teamTemplate.name, language: { code: teamTemplate.language }, components: [{ type: "body", parameters: values.map((text) => ({ type: "text", text })) }] } }));
 }
 
 /** Marca como lida e mostra "digitando". Falha aqui não atrapalha a resposta. */

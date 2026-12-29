@@ -19,6 +19,9 @@ export const teamPhone = (value: string | undefined) => {
   return /^55\d{2}9[6-9]\d{7}$/.test(full) ? full.slice(0, 4) + full.slice(5) : full;
 };
 
+/** Este contato é o celular da equipe? Sem celular configurado ou com telefone oculto, não. */
+export const isTeam = (phone: string, configured: string | undefined) => Boolean(phone && teamPhone(phone) === teamPhone(configured));
+
 /** A Meta recusa quebra de linha e espaços repetidos nos campos do modelo. */
 const field = (value: string, max: number) => value.replace(/[\p{Cc}\s]+/gu, " ").trim().slice(0, max) || "não informado";
 

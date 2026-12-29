@@ -4,11 +4,11 @@ import { createHmac } from "node:crypto";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import Anthropic from "@anthropic-ai/sdk";
-import { parseWebhook, sendText, validMetaSignature, whatsappConfig } from "../src/lib/whatsapp/cloud-api.ts";
+import { parseWebhook, sendTemplate, sendText, validMetaSignature, whatsappConfig } from "../src/lib/whatsapp/cloud-api.ts";
 import { apology, isPending, respond, resumeStalled, windowOpen } from "../src/lib/whatsapp/engine.ts";
 import { chatHistory, onlyGreeting, sellerReply, welcome } from "../src/lib/whatsapp/seller.ts";
 import { chatNotice } from "../src/lib/notify.ts";
-import { sendTeamWhatsapp, teamPhone } from "../src/lib/whatsapp/team.ts";
+import { isTeam, sendTeamWhatsapp, teamPhone } from "../src/lib/whatsapp/team.ts";
 import * as storage from "../src/lib/store/storage.ts";
 
 const now = () => new Date().toISOString();
@@ -297,4 +297,14 @@ test("saudação: pronta para quem só cumprimenta, e a IA cuida do resto", asyn
   assert.equal(welcome(again(10, { undelivered: ["2"] }), at), first);
   assert.match(welcome(again(600, { lead: { name: "Ana Maria", need: "notebooks" } }), at), /^Boa tarde, Ana! .*de novo!/);
   assert.equal(await sellerReply({ messages: [said("1", "cliente", "Oi")] }, {}, { client: null, now: at }), first);
+});
+
+test("aviso à equipe: modelo repete com o nono dígito, e telefone oculto não é confundido com a equipe", async (t) => {
+  const tried = [];
+  t.mock.method(globalThis, "fetch", async (_url, init) => { const { to } = JSON.parse(init.body); tried.push(to); return tried.length === 1 ? Response.json({ error: { code: 131030 } }, { status: 400 }) : Response.json({ messages: [{ id: "m" }] }); });
+  await sendTemplate({ token: "t", phoneNumberId: "111", version: "v27.0" }, { phone: "554399990001" }, ["Ana", "Reunião"]);
+  assert.deepEqual(tried, ["554399990001", "5543999990001"]);
+  assert.equal(isTeam("", undefined), false);
+  assert.equal(isTeam("", "43999990001"), false);
+  assert.equal(isTeam("554399990001", "43999990001"), true);
 });
