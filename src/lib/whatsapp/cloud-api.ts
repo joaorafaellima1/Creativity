@@ -126,8 +126,11 @@ export async function sendText(config: WhatsappConfig, to: Contact, text: string
 /** Modelo aprovado na Meta para avisar a equipe fora da janela de 24 horas. */
 export const teamTemplate = { name: "aviso_equipe", language: "pt_BR" };
 
-export async function sendTemplate(config: WhatsappConfig, to: Contact, values: string[]) {
-  await withRetry(to.phone, (phone) => call(config, { recipient_type: "individual", to: phone, type: "template", template: { name: teamTemplate.name, language: { code: teamTemplate.language }, components: [{ type: "body", parameters: values.map((text) => ({ type: "text", text })) }] } }));
+/** Modelo do resumo diário, com os oito campos de dailyFields. */
+export const dailyTemplate = { name: "resumo_diario", language: "pt_BR" };
+
+export async function sendTemplate(config: WhatsappConfig, to: Contact, values: string[], template = teamTemplate) {
+  await withRetry(to.phone, (phone) => call(config, { recipient_type: "individual", to: phone, type: "template", template: { name: template.name, language: { code: template.language }, components: [{ type: "body", parameters: values.map((text) => ({ type: "text", text })) }] } }));
 }
 
 /** Marca como lida e mostra "digitando". Falha aqui não atrapalha a resposta. */
