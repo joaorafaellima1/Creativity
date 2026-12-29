@@ -201,6 +201,8 @@ export type ConversationRecord = {
   lead?: ChatLead;
   /** Números dos orçamentos criados na conversa. */
   quotes?: string[];
+  /** O que a assistente já fez pelas ferramentas. Volta para ela a cada resposta, para não se contradizer. */
+  log?: { at: string; text: string }[];
   /** Motivo pelo qual a conversa precisa de uma pessoa. */
   attention?: string;
   lastError?: string;
