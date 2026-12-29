@@ -17,7 +17,7 @@ export async function POST() {
   const answer = (status: string) => NextResponse.json({ status });
   const config = whatsappConfig();
   const phone = teamPhone(process.env.WHATSAPP_NOTIFY_TO);
-  if (process.env.STORE_DAILY_SUMMARY?.trim() !== "on" || !config || !phone) return answer("desligado");
+  if (process.env.STORE_DAILY_SUMMARY?.trim() === "off" || !config || !phone) return answer("desligado");
   const now = Date.now();
   const hour = Number(new Intl.DateTimeFormat("en-GB", { timeZone: "America/Sao_Paulo", hour: "2-digit" }).format(now));
   if (hour < 8 || hour >= 11) return answer("fora_do_horario");
