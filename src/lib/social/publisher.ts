@@ -45,8 +45,9 @@ export async function holdReason(item: SocialItem, prices: PublisherDeps["prices
   return problems.length ? problems.join("; ") : undefined;
 }
 
-async function ready(deps: PublisherDeps, creationId: string) {
-  for (let attempt = 0; attempt < 15; attempt += 1) {
+/** Imagem fica pronta em segundos; vídeo pode levar minutos. Se não der tempo, a próxima chamada continua do mesmo item. */
+async function ready(deps: PublisherDeps, creationId: string, attempts = 15) {
+  for (let attempt = 0; attempt < attempts; attempt += 1) {
     const status = await deps.api.status(creationId);
     if (status !== "IN_PROGRESS") return status;
     await deps.wait(2000);
@@ -57,6 +58,10 @@ async function ready(deps: PublisherDeps, creationId: string) {
 async function prepare(deps: PublisherDeps, account: string, item: SocialItem) {
   const caption: Record<string, string> = item.caption ? { caption: item.caption } : {};
   if (item.kind === "story") return deps.api.create(account, { media_type: "STORIES", image_url: deps.imageUrl(item.images[0]) });
+  if (item.kind === "reels") {
+    if (!item.video) throw new Error("Reels sem vídeo");
+    return deps.api.create(account, { media_type: "REELS", video_url: deps.imageUrl(item.video), cover_url: deps.imageUrl(item.images[0]), share_to_feed: "true", ...caption });
+  }
   if (item.images.length === 1) return deps.api.create(account, { image_url: deps.imageUrl(item.images[0]), ...caption });
   const children: string[] = [];
   for (const file of item.images) children.push(await deps.api.create(account, { image_url: deps.imageUrl(file), is_carousel_item: "true" }));
@@ -68,13 +73,14 @@ async function prepare(deps: PublisherDeps, account: string, item: SocialItem) {
 }
 
 async function publishOne(deps: PublisherDeps, account: string, item: SocialItem, state: SocialState) {
+  const attempts = item.kind === "reels" ? 90 : undefined;
   let creationId = state.creationId;
-  let status = creationId ? await ready(deps, creationId) : "";
+  let status = creationId ? await ready(deps, creationId, attempts) : "";
   if (!creationId || status === "ERROR" || status === "EXPIRED") {
     creationId = await prepare(deps, account, item);
     // Guardado antes de publicar: se a resposta se perder, a próxima chamada confere este mesmo item em vez de criar outro.
     await deps.save(item.id, { creationId });
-    status = await ready(deps, creationId);
+    status = await ready(deps, creationId, attempts);
   }
   const done = { doneAt: new Date(deps.now()).toISOString(), held: undefined, lastError: undefined, busyUntil: undefined };
   if (status === "PUBLISHED") return deps.save(item.id, done);
