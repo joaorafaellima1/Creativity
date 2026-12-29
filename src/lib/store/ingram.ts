@@ -275,6 +275,18 @@ export function getIngramQuote(config: IngramConfig, quoteNumber: string) {
   return ingramFetch<IngramQuoteDetail>(config, `/resellers/v6/quotes/${encodeURIComponent(quoteNumber)}`, { method: "GET", headers: quoteHeaders() });
 }
 
+/** Estimativa de frete e dias de transporte. Ainda não se sabe se a Ingram Brasil atende: ver /api/loja/entrega. */
+export function getIngramFreightEstimate(config: IngramConfig, item: { sku: string; quantity: number }, address: { city: string; state: string; postalCode: string }) {
+  return ingramFetch<unknown>(config, "/resellers/v6/freightestimate", {
+    method: "POST",
+    headers: quoteHeaders(),
+    body: JSON.stringify({
+      shipToAddress: [{ companyName: "Cliente", addressLine1: "Centro", ...address, countryCode: config.countryCode }],
+      lines: [{ customerLineNumber: "1", ingramPartNumber: item.sku, quantity: String(item.quantity) }],
+    }),
+  });
+}
+
 /** Diagnóstico passo a passo da conexão, usado por /api/loja/status. Não expõe credenciais. */
 export async function diagnoseIngram() {
   const config = getIngramConfig();
