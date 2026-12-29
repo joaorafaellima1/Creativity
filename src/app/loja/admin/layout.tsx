@@ -3,6 +3,7 @@ import Link from "next/link";
 import { LogOut } from "lucide-react";
 import { adminConfigured, isAdmin } from "@/lib/store/admin";
 import { listContacts, listConversations } from "@/lib/store/storage";
+import { isTest } from "@/lib/whatsapp/team";
 import { logout } from "./actions";
 import { LoginForm } from "./LoginForm";
 
@@ -29,7 +30,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
   }
   if (!(await isAdmin())) return <section className="site-band"><div className="site-container"><LoginForm /></div></section>;
   const newContacts = (await listContacts()).filter((contact) => contact.status === "novo").length;
-  const chatsWaiting = (await listConversations()).filter((chat) => chat.attention).length;
+  const chatsWaiting = (await listConversations()).filter((chat) => chat.attention && !isTest(chat)).length;
   return (
     <section className="bg-[#f7fafc] py-8">
       <div className="site-container">
