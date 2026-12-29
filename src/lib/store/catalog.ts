@@ -3,7 +3,8 @@ import { getProductContent, getProductImage, type ProductContent } from "@/lib/s
 import { getIngramConfig, getIngramPriceAndAvailability, IngramError, searchIngramCatalog, type IngramCatalogItem, type IngramPriceAvailability } from "@/lib/store/ingram";
 import { prettyBrand, prettyName } from "@/lib/store/text.mjs";
 import { categoryMargins } from "@/data/store-margins";
-import { getManualImages } from "@/lib/store/storage";
+import { dataDir, getManualImages } from "@/lib/store/storage";
+import { findSavedProduct, findSavedProducts, rememberProducts, type SavedProduct } from "@/lib/store/last-catalog";
 import { earliestEta, markupFor, parseMarkup, purchasable, salePrice, stockLabel, warehouseStock } from "@/lib/store/pricing.mjs";
 
 export type StoreProduct = {
@@ -37,6 +38,8 @@ export type CatalogResult = {
   totalPages: number;
   total: number;
   products: StoreProduct[];
+  /** A Ingram não respondeu: são os últimos produtos vistos, sem preço nem estoque. */
+  stale?: boolean;
   error?: string;
 };
 
@@ -56,6 +59,30 @@ const categoryText = (item: IngramCatalogItem) => `${item.category ?? ""} ${item
 function priceFor(item: IngramCatalogItem, pna: IngramPriceAvailability | undefined) {
   return pna?.pricing && sellableCurrency(pna) ? salePrice(pna.pricing, markupFor(categoryText(item), categoryMargins, parseMarkup(process.env.STORE_MARKUP_PERCENT))) : null;
 }
+
+const toSaved = (product: StoreProduct, item: IngramCatalogItem): SavedProduct => ({
+  sku: product.sku,
+  vendorPartNumber: product.vendorPartNumber,
+  name: product.name,
+  brand: product.brand,
+  category: product.category,
+  endUserRequired: product.endUserRequired,
+  rawCategory: item.category,
+  rawVendor: item.vendorName,
+});
+
+/** Produto guardado, para quando a Ingram não responde. Preço e estoque ficam para o orçamento. */
+const fromSaved = (saved: SavedProduct, image: string | null): StoreProduct => ({
+  sku: saved.sku,
+  vendorPartNumber: saved.vendorPartNumber,
+  name: saved.name,
+  brand: saved.brand,
+  category: saved.category,
+  endUserRequired: saved.endUserRequired,
+  image,
+  price: null,
+  stock: { status: "consulta", label: "Estoque a confirmar" },
+});
 
 export async function getCatalog(query: string, page: number, shipToState: string, filters: CatalogFilters = {}): Promise<CatalogResult> {
   const mode = getStoreMode();
@@ -96,6 +123,7 @@ export async function getCatalog(query: string, page: number, shipToState: strin
       });
     // Só mostra o que tem estoque na Ingram agora; o restante continua disponível por cotação no contato.
     const inStock = allProducts.filter(({ product }) => product.stock.status === "disponivel");
+    rememberProducts(dataDir(), inStock.map(({ product, item }) => toSaved(product, item))).catch((error) => console.error("[loja] última lista", error));
     const manual = await getManualImages();
     const products = inStock.map(({ product, item }) => {
       const image = manual[product.sku.toUpperCase()]?.src;
@@ -105,6 +133,13 @@ export async function getCatalog(query: string, page: number, shipToState: strin
     return { ...base, pageFacets, products, total, totalPages: Math.max(1, Math.ceil(total / PAGE_SIZE)) };
   } catch (error) {
     console.error("[loja] Ingram", error instanceof IngramError ? `${error.status} ${error.message} ${error.detail}` : error);
+    const saved = await findSavedProducts(dataDir(), { query, ...filters });
+    const shown = saved.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
+    if (shown.length) {
+      const manual = await getManualImages();
+      const products = shown.map((product) => fromSaved(product, manual[product.sku.toUpperCase()]?.src ?? null));
+      return { ...base, products, total: saved.length, totalPages: Math.ceil(saved.length / PAGE_SIZE), stale: true };
+    }
     return { ...base, error: "Não foi possível consultar o catálogo agora. Tente novamente em alguns minutos ou fale com a Creativity." };
   }
 }
@@ -196,7 +231,23 @@ export async function getProduct(sku: string, shipToState: string): Promise<Prod
     };
   } catch (error) {
     console.error("[loja] produto", error instanceof IngramError ? `${error.status} ${error.message} ${error.detail}` : error);
-    throw error;
+    const saved = await findSavedProduct(dataDir(), sku);
+    if (!saved) throw error;
+    const manual = await getManualImages();
+    return {
+      ...fromSaved(saved, manual[saved.sku.toUpperCase()]?.src ?? null),
+      stock: { status: "consulta", label: "Preço e estoque não estão disponíveis agora. Inclua no orçamento e nós confirmamos." },
+      warehouses: [],
+      eta: null,
+      acceptBackOrder: false,
+      discontinued: false,
+      facts: [
+        saved.brand && { label: "Fabricante", value: saved.brand },
+        saved.vendorPartNumber && { label: "Código do fabricante", value: saved.vendorPartNumber },
+        { label: "Código Ingram", value: saved.sku },
+      ].filter((fact): fact is { label: string; value: string } => Boolean(fact)),
+      content: Promise.resolve(null),
+    };
   }
 }
 
