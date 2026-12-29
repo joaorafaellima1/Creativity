@@ -1,3 +1,4 @@
+import { gameQueries, groupGameProducts } from "@/lib/store/games.mjs";
 import { demoProducts } from "@/data/store";
 import { getProductContent, getProductImage, type ProductContent } from "@/lib/store/icecat";
 import { getIngramConfig, getIngramPriceAndAvailability, IngramError, searchIngramCatalog, type IngramCatalogItem, type IngramPriceAvailability } from "@/lib/store/ingram";
@@ -275,4 +276,11 @@ export async function quoteSnapshot(skus: string[], shipToState: string) {
 /** Preço de venda sobre um custo informado (por exemplo, preço especial de uma cotação da Ingram). */
 export function saleFromCost(cost: number, categoryHint: string) {
   return salePrice({ customerPrice: cost }, markupFor(categoryHint, categoryMargins, parseMarkup(process.env.STORE_MARKUP_PERCENT)));
+}
+
+/** Coleção de games: junta as buscas de jogos (só itens com estoque) e separa por grupo. */
+export async function getGamesCollection(shipToState: string) {
+  const results = await Promise.all(gameQueries.map((query) => getCatalog(query, 1, shipToState).catch(() => undefined)));
+  const ok = results.filter((result): result is CatalogResult => Boolean(result) && !result!.error);
+  return { mode: getStoreMode(), groups: groupGameProducts(ok.map((result) => result.products)), error: ok.length ? undefined : "Não foi possível consultar os produtos de games agora. Tente novamente em alguns minutos." };
 }
