@@ -1,4 +1,4 @@
-import { mkdir, readFile, rename, unlink, writeFile } from "node:fs/promises";
+import { chmod, mkdir, readFile, rename, unlink, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import path from "node:path";
 import type { ContactInput } from "@/lib/contact";
@@ -378,3 +378,42 @@ export function claimDaily(day: string) {
 }
 
 export const dailySent = () => update(DAILY, noDaily, (current) => ({ next: { ...current, sentAt: new Date().toISOString() }, result: undefined }));
+
+/** Publicações do Instagram: o que saiu, o que foi segurado e o andamento de cada uma. */
+export type SocialState = {
+  tries: number;
+  /** Enquanto estiver no futuro, outra chamada está cuidando desta publicação. */
+  busyUntil?: number;
+  /** Publicação já preparada na Meta. Guardada para nunca publicar duas vezes. */
+  creationId?: string;
+  mediaId?: string;
+  doneAt?: string;
+  held?: string;
+  lastError?: string;
+  noticed?: boolean;
+};
+const SOCIAL = "instagram.json";
+const SOCIAL_TOKEN = "instagram-acesso.json";
+type SocialStates = Record<string, SocialState>;
+
+export const listSocial = () => readJson<SocialStates>(SOCIAL, {});
+export const saveSocial = (id: string, change: Partial<SocialState>) =>
+  update(SOCIAL, {} as SocialStates, (current) => ({ next: { ...current, [id]: { ...(current[id] ?? { tries: 0 }), ...change } }, result: undefined }));
+
+/** Reserva a publicação por alguns minutos. Devolve undefined se já saiu ou se outra chamada está com ela. */
+export function claimSocial(id: string, now: number, holdMs: number) {
+  return update(SOCIAL, {} as SocialStates, (current): { next: SocialStates; result: SocialState | undefined } => {
+    const state = current[id] ?? { tries: 0 };
+    if (state.doneAt || (state.busyUntil ?? 0) > now) return { next: current, result: undefined };
+    const next = { ...state, busyUntil: now + holdMs };
+    return { next: { ...current, [id]: next }, result: next };
+  });
+}
+
+/** Acesso ao Instagram renovado pelo site. `seed` identifica o valor cadastrado na Hostinger que deu origem a ele. */
+export type SocialToken = { seed: string; token: string; refreshedAt: number };
+export const getSocialToken = () => readJson<SocialToken | null>(SOCIAL_TOKEN, null);
+export const saveSocialToken = async (value: SocialToken) => {
+  await update<SocialToken | null, undefined>(SOCIAL_TOKEN, null, () => ({ next: value, result: undefined }));
+  await chmod(path.join(dataDir(), SOCIAL_TOKEN), 0o600).catch(() => undefined);
+};
