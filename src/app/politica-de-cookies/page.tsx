@@ -21,6 +21,7 @@ export default function CookiesPage() {
         <section>
           <h2 className="text-2xl font-semibold">Medição de visitas</h2>
           <p className="mt-3 leading-7 text-neutral-700">Quando configurada e autorizada, a medição pode usar Google Analytics ou Google Tag Manager para registrar informações de navegação e interações com o site. O conteúdo dos formulários e os resultados das ferramentas ficam fora dos eventos de medição.</p>
+          <p className="mt-3 leading-7 text-neutral-700">O próprio site também conta o total de visitas e de páginas abertas por dia. Essa contagem não usa cookies e não guarda dados que identifiquem o visitante.</p>
         </section>
         <section>
           <h2 className="text-2xl font-semibold">Alteração da preferência</h2>

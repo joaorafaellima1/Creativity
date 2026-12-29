@@ -22,7 +22,7 @@ export default async function AdminQuotePage({ params }: Props) {
 
   return (
     <div>
-      <Link className="site-text-link" href="/loja/admin"><ArrowLeft aria-hidden size={16} /> Orçamentos</Link>
+      <Link className="site-text-link" href="/loja/admin/orcamentos"><ArrowLeft aria-hidden size={16} /> Orçamentos</Link>
       <div className="mt-4 flex flex-wrap items-baseline justify-between gap-3">
         <h1 className="text-2xl font-semibold text-ink">Orçamento {quote.number}</h1>
         <p className="text-sm text-neutral-700">{new Date(quote.createdAt).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo" })} · via {quote.channel} · entrega em {quote.state}</p>

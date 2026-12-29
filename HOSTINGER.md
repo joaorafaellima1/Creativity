@@ -53,6 +53,7 @@ ICECAT_USERNAME=
 ICECAT_API_TOKEN=
 STORE_ADMIN_PASSWORD=
 STORE_DATA_DIR=
+STORE_DAILY_SUMMARY=
 INGRAM_WEBHOOK_SECRET=
 INGRAM_CUSTOMER_CONTACT=
 
@@ -133,6 +134,8 @@ A rota `/loja` busca catálogo, preço e estoque na [Reseller API v6 da Ingram M
 - Pedido de nuvem: quando o orçamento tem assinaturas, o cliente informa o endereço, a conta Microsoft (nova ou atual) e aceita o Contrato de Cliente da Microsoft. No painel, a página do orçamento monta o pedido da Ingram Cloud. "Conferir na Ingram" só consulta (cliente pelo CNPJ e estimativa). "Enviar pedido à Ingram" cria o cliente, se faltar, e o pedido. O botão só funciona com `STORE_CLOUD_ORDERS=on`; sem essa variável, nada é enviado.
 - `STORE_STATUS_TOKEN`: senha livre para abrir `/api/loja/status?token=...`, que mostra em qual etapa a conexão com a Ingram falha. Sem ela, a rota responde 404.
 - `STORE_ADMIN_PASSWORD`: senha do painel interno em `/loja/admin` (mínimo de 10 caracteres). Sem ela, o painel fica desativado. Trocar a senha desconecta todo mundo.
+- `STORE_DAILY_SUMMARY` (opcional): `off` desliga o resumo diário no WhatsApp de `WHATSAPP_NOTIFY_TO`. O envio é feito por `POST /api/loja/resumo`, chamado pela tarefa agendada da Hostinger entre 8h e 11h de Brasília: `curl -s -X POST https://creativity.eti.br/api/loja/resumo`. Sai no máximo um por dia, com até 3 tentativas. Fora das 24 horas depois da última mensagem desse celular, usa o modelo `resumo_diario`, que precisa estar aprovado na Meta.
+- Início do painel (`/loja/admin`): junta pendências, vendas, orçamentos, contatos, conversas e visitas. As visitas são contadas pelo próprio site em `STORE_DATA_DIR/visitas.json`, só em totais por dia, sem cookie nem dado do visitante.
 - `STORE_DATA_DIR` (opcional): pasta onde ficam os contatos, os orçamentos, as propostas e os avisos da Ingram, em arquivos JSON. O padrão é `~/creativity-loja-dados`, fora da pasta do app, para não ser apagada nos deploys. Faça backup dessa pasta de vez em quando.
 - `INGRAM_CUSTOMER_CONTACT`: e-mail do seu usuário no portal da Ingram. A Ingram exige esse e-mail para listar as cotações no painel.
 - `INGRAM_WEBHOOK_SECRET` (opcional): chave secreta dos avisos automáticos da Ingram (estoque e status de pedido). Cadastre no portal de desenvolvedor da Ingram o endereço `https://creativity.eti.br/api/loja/webhooks/ingram` com a mesma chave. Sem ela, a rota responde 404.

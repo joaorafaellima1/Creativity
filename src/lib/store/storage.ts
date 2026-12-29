@@ -65,6 +65,8 @@ export type QuoteRecord = {
   endUser?: { company: string; cnpj?: string; contact?: string; email?: string };
   lines: QuoteLine[];
   internalNote?: string;
+  /** Quando foi marcado como fechado. */
+  closedAt?: string;
   /** Dados para ativar as assinaturas de nuvem (conta Microsoft, endereço, aceite do contrato). */
   cloud?: CloudActivation;
   /** Andamento do pedido na Ingram Cloud. */
@@ -126,7 +128,14 @@ export function updateCloudOrder(id: string, change: Partial<Omit<CloudOrderStat
 }
 
 export function updateQuote(id: string, change: Partial<Pick<QuoteRecord, "status" | "internalNote">>) {
-  return update(QUOTES, [] as QuoteRecord[], (quotes) => ({ next: quotes.map((quote) => (quote.id === id ? { ...quote, ...change } : quote)), result: undefined }));
+  return update(QUOTES, [] as QuoteRecord[], (quotes) => ({
+    next: quotes.map((quote) => {
+      if (quote.id !== id) return quote;
+      const status = change.status ?? quote.status;
+      return { ...quote, ...change, closedAt: status === "fechado" ? quote.closedAt ?? new Date().toISOString() : undefined };
+    }),
+    result: undefined,
+  }));
 }
 
 export type ContactStatus = "novo" | "respondido" | "arquivado";
@@ -328,3 +337,44 @@ export function setManualImage(sku: string, image: Omit<ManualImage, "updatedAt"
     return { next, result: next[key] };
   }).finally(() => { imagesCache = undefined; });
 }
+
+/** Visitas por dia (horário de Brasília). Só totais: nada que identifique quem visitou. */
+export type VisitDay = { visits: number; pages: number; store: number; products: Record<string, number> };
+export type Visits = Record<string, VisitDay>;
+const VISITS = "visitas.json";
+const VISIT_DAYS = 400;
+const MAX_PRODUCTS = 500;
+
+export const dayOf = (time: string | number | Date) => new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(new Date(time));
+
+export const listVisits = () => readJson<Visits>(VISITS, {});
+
+/** first: a página que abriu a visita, e não um clique dentro do site. */
+export function addVisit({ path: page, first }: { path: string; first: boolean }, now = Date.now()) {
+  const sku = /^\/loja\/produto\/([A-Za-z0-9-]{2,30})$/.exec(page)?.[1].toUpperCase();
+  return update(VISITS, {} as Visits, (current) => {
+    const key = dayOf(now);
+    const day = current[key] ?? { visits: 0, pages: 0, store: 0, products: {} };
+    const products = sku && (sku in day.products || Object.keys(day.products).length < MAX_PRODUCTS) ? { ...day.products, [sku]: (day.products[sku] ?? 0) + 1 } : day.products;
+    const next = { ...current, [key]: { visits: day.visits + (first ? 1 : 0), pages: day.pages + 1, store: day.store + (/^\/loja(\/|$)/.test(page) ? 1 : 0), products } };
+    return { next: Object.fromEntries(Object.entries(next).sort(([a], [b]) => a.localeCompare(b)).slice(-VISIT_DAYS)), result: undefined };
+  });
+}
+
+/** Resumo diário pelo WhatsApp: um por dia, com até 3 tentativas. */
+type DailyRecord = { day?: string; tries: number; sentAt?: string };
+const DAILY = "resumo-diario.json";
+const noDaily: DailyRecord = { tries: 0 };
+
+export const getDaily = () => readJson(DAILY, noDaily);
+
+/** Reserva o envio de hoje. Devolve false se ele já saiu ou se as tentativas acabaram. */
+export function claimDaily(day: string) {
+  return update(DAILY, noDaily, (current) => {
+    const today = current.day === day ? current : { day, tries: 0 };
+    if (today.sentAt || today.tries >= 3) return { next: today, result: false };
+    return { next: { ...today, tries: today.tries + 1 }, result: true };
+  });
+}
+
+export const dailySent = () => update(DAILY, noDaily, (current) => ({ next: { ...current, sentAt: new Date().toISOString() }, result: undefined }));

@@ -12,7 +12,8 @@ export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Painel da loja", robots: { index: false, follow: false } };
 
 const links = [
-  { href: "/loja/admin", label: "Orçamentos" },
+  { href: "/loja/admin", label: "Início" },
+  { href: "/loja/admin/orcamentos", label: "Orçamentos" },
   { href: "/loja/admin/contatos", label: "Contatos" },
   { href: "/loja/admin/whatsapp", label: "WhatsApp" },
   { href: "/loja/admin/fotos", label: "Fotos" },
@@ -35,8 +36,8 @@ export default async function AdminLayout({ children }: { children: React.ReactN
     <section className="bg-[#f7fafc] py-8">
       <div className="site-container">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line pb-4">
-          <nav aria-label="Painel" className="flex flex-wrap gap-2">
-            {links.map((link) => <Link className="rounded-full border border-line bg-white px-4 py-2 text-sm font-semibold text-ink hover:border-blue-700 hover:text-blue-700" href={link.href} key={link.href}>{link.label}{link.href === "/loja/admin/contatos" && newContacts > 0 && <span className="ml-2 rounded-full bg-blue-700 px-2 py-0.5 text-xs text-white">{newContacts}<span className="sr-only"> {newContacts === 1 ? "novo" : "novos"}</span></span>}{link.href === "/loja/admin/whatsapp" && chatsWaiting > 0 && <span className="ml-2 rounded-full bg-amber-700 px-2 py-0.5 text-xs text-white">{chatsWaiting}<span className="sr-only"> precisam de você</span></span>}</Link>)}
+          <nav aria-label="Painel" className="relative -mx-1 flex max-w-full gap-2 overflow-x-auto px-1 py-1 sm:flex-wrap">
+            {links.map((link) => <Link className="shrink-0 rounded-full border border-line bg-white px-4 py-2 text-sm font-semibold text-ink hover:border-blue-700 hover:text-blue-700" href={link.href} key={link.href}>{link.label}{link.href === "/loja/admin/contatos" && newContacts > 0 && <span className="ml-2 rounded-full bg-blue-700 px-2 py-0.5 text-xs text-white">{newContacts}<span className="sr-only"> {newContacts === 1 ? "novo" : "novos"}</span></span>}{link.href === "/loja/admin/whatsapp" && chatsWaiting > 0 && <span className="ml-2 rounded-full bg-amber-700 px-2 py-0.5 text-xs text-white">{chatsWaiting}<span className="sr-only"> precisam de você</span></span>}</Link>)}
           </nav>
           <form action={logout}><button className="flex cursor-pointer items-center gap-1 text-sm font-semibold text-neutral-700 hover:text-ink" type="submit"><LogOut aria-hidden size={16} /> Sair</button></form>
         </div>

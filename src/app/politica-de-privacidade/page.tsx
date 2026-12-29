@@ -11,7 +11,7 @@ const sections = [
   ["3. Finalidades", "Os dados são usados para responder à sua solicitação, entender o contexto comercial, organizar a conversa inicial e cumprir obrigações aplicáveis."],
   ["4. Base e consentimento", "O envio do formulário depende de consentimento explícito. O visitante pode optar pelo WhatsApp, sujeito às políticas da plataforma."],
   ["5. Compartilhamento", "Dados podem ser processados por fornecedores de hospedagem, formulário, comunicação e medição estritamente necessários à operação. Não há venda de dados pessoais."],
-  ["6. Medição de visitas", "O navegador guarda a preferência de privacidade. Ferramentas de medição só são carregadas após autorização, conforme a Política de Cookies."],
+  ["6. Medição de visitas", "O navegador guarda a preferência de privacidade. Ferramentas de medição de terceiros só são carregadas após autorização, conforme a Política de Cookies. O próprio site conta o total de visitas e de páginas abertas, sem cookies e sem guardar dados que identifiquem o visitante."],
   ["7. Segurança e retenção", "A Creativity deve adotar controles compatíveis com o risco e manter os dados somente pelo tempo necessário às finalidades, obrigações legais e defesa de direitos."],
   ["8. Direitos do titular", `Solicitações de acesso, correção, informação, oposição ou exclusão podem ser encaminhadas para ${company.email}. O atendimento observará a legislação aplicável.`],
 ];
