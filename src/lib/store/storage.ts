@@ -3,6 +3,7 @@ import { homedir } from "node:os";
 import path from "node:path";
 import type { ContactInput } from "@/lib/contact";
 import type { CloudActivation } from "@/lib/store/cloud-order.mjs";
+import type { TrialResult } from "@/lib/whatsapp/sales-trial";
 
 /**
  * Armazenamento simples em arquivos JSON, fora da pasta do app, para sobreviver aos deploys.
@@ -245,6 +246,32 @@ export function updateConversation(id: string, change: (chat: ConversationRecord
 
 export function deleteConversation(id: string) {
   return update(CHATS, [] as ConversationRecord[], (chats) => ({ next: chats.filter((chat) => chat.id !== id), result: undefined }));
+}
+
+/** Última prova de vendas da assistente: resultado por cenário e o que ainda está rodando. */
+export type TrialRecord = { startedAt?: string; pending: string[]; results: Record<string, TrialResult> };
+const TRIAL = "prova-de-vendas.json";
+const TRIAL_MINUTES = 20;
+const noTrial: TrialRecord = { pending: [], results: {} };
+
+/** Uma prova interrompida (servidor reiniciado) deixa de contar como em andamento depois de 20 minutos. */
+const settled = (trial: TrialRecord, now: number) => (trial.startedAt && now - Date.parse(trial.startedAt) < TRIAL_MINUTES * 60_000 ? trial : { ...trial, pending: [] });
+
+export async function getTrial() {
+  return settled(await readJson(TRIAL, noTrial), Date.now());
+}
+
+/** Reserva os cenários para rodar. Devolve false se já houver uma prova em andamento. */
+export function startTrial(names: string[]) {
+  return update(TRIAL, noTrial, (current) => {
+    const trial = settled(current, Date.now());
+    if (trial.pending.length || !names.length) return { next: trial, result: false };
+    return { next: { ...trial, startedAt: new Date().toISOString(), pending: names }, result: true };
+  });
+}
+
+export function saveTrialResult(result: TrialResult) {
+  return update(TRIAL, noTrial, (trial) => ({ next: { ...trial, pending: trial.pending.filter((name) => name !== result.name), results: { ...trial.results, [result.name]: result } }, result: undefined }));
 }
 
 export type IngramEvent = { receivedAt: string; topic: string; eventId?: string; summary: string };

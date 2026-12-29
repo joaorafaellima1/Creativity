@@ -22,6 +22,7 @@ export default async function AdminWhatsappPage() {
     <div>
       <h1 className="text-2xl font-semibold text-ink">WhatsApp</h1>
       <p className={`mt-3 rounded-md px-4 py-3 text-sm ${sellerEnabled() ? "bg-emerald-50 text-emerald-900" : "bg-amber-50 text-amber-900"}`}>{sellerEnabled() ? `${sellerName} está respondendo os clientes.` : `${sellerName} está desligada. As mensagens recebidas ficam gravadas, sem resposta automática.`}</p>
+      <p className="mt-3 text-sm"><Link className="font-semibold text-blue-700 underline" href="/loja/admin/whatsapp/prova">Prova de vendas</Link></p>
       <dl className="mt-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
         {totals.map(([label, value]) => <div className="rounded-lg border border-line bg-white p-4" key={label}><dt className="text-sm text-neutral-700">{label}</dt><dd className="mt-1 text-2xl font-semibold text-ink">{value}</dd></div>)}
       </dl>

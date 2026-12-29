@@ -1,8 +1,10 @@
 "use server";
 
+import Anthropic from "@anthropic-ai/sdk";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
+import { after } from "next/server";
 import { adminCookie, checkPassword, isAdmin, sessionToken } from "@/lib/store/admin";
 import { saleFromCost } from "@/lib/store/catalog";
 import { getIngramConfig, getIngramQuote } from "@/lib/store/ingram";
@@ -10,9 +12,11 @@ import { prettyBrand, prettyName } from "@/lib/store/text.mjs";
 import { getCloudConfig } from "@/lib/store/cloud";
 import { customerPayload, orderPayload } from "@/lib/store/cloud-order.mjs";
 import { cloudErrorText, cloudOrderDraft, cloudOrdersEnabled, createCloudCustomer, createCloudOrder, estimateCloudOrder, findCloudCustomer, getCloudOrder } from "@/lib/store/cloud-orders";
-import { addProposal, type ContactStatus, contactStatusLabel, deleteConversation, getConversation, getQuote, type QuoteStatus, saveUploadedImage, setManualImage, updateCloudOrder, updateContactStatus, updateConversation, updateQuote } from "@/lib/store/storage";
+import { addProposal, type ContactStatus, contactStatusLabel, deleteConversation, getConversation, getQuote, type QuoteStatus, saveTrialResult, saveUploadedImage, setManualImage, startTrial, updateCloudOrder, updateContactStatus, updateConversation, updateQuote } from "@/lib/store/storage";
 import { sendText, whatsappConfig } from "@/lib/whatsapp/cloud-api";
 import { lastClient, windowOpen } from "@/lib/whatsapp/engine";
+import { runTrial, scenarios } from "@/lib/whatsapp/sales-trial";
+import { sellerReply } from "@/lib/whatsapp/seller";
 
 let failures: number[] = [];
 
@@ -232,4 +236,18 @@ export async function removeChat(data: FormData) {
   if (data.get("confirm") === "sim") await deleteConversation(String(data.get("id") ?? ""));
   revalidatePath("/loja/admin", "layout");
   redirect("/loja/admin/whatsapp");
+}
+
+/** Roda a prova de vendas com a IA real. Usa crédito da Anthropic, mas não fala com cliente nenhum. */
+export async function startSalesTrial(data: FormData) {
+  if (!(await isAdmin())) redirect("/loja/admin");
+  const chosen = String(data.get("scenario") ?? "");
+  const names = scenarios.map(({ name }) => name).filter((name) => !chosen || name === chosen);
+  if (process.env.ANTHROPIC_API_KEY?.trim() && (await startTrial(names))) {
+    after(async () => {
+      const client = new Anthropic({ timeout: 90_000 });
+      await runTrial(names, client, (chat, actions) => sellerReply(chat, actions, { client, model: process.env.WHATSAPP_MODEL?.trim() }), saveTrialResult);
+    });
+  }
+  redirect("/loja/admin/whatsapp/prova");
 }
