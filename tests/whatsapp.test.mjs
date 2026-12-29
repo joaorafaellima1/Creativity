@@ -208,6 +208,7 @@ test("vendedora: usa as ferramentas, limpa os dados e responde", async () => {
   assert.match(requests[0].system[0].text, /confirme na hora.*atendimento automático com inteligência artificial/);
   assert.doesNotMatch(requests[0].system[0].text, /assistente virtual/);
   assert.match(requests[0].system[0].text, /diga sempre "meu gestor"/);
+  assert.match(requests[0].system[0].text, /"Eliara, da gestão"/);
   assert.doesNotMatch(JSON.stringify([requests[0].system[0], requests[0].tools]), /João/);
   assert.match(JSON.stringify(requests[1].messages), /Notebook/);
   // A parte fixa das instruções não muda entre pedidos; é ela que fica em cache.
