@@ -27,6 +27,8 @@ test("painel: testes da equipe ficam fora dos números e das pendências", () =>
     quotes: [quote({ number: "1", customer: { name: "", company: "Teste", cnpj: "", email: "", phone: "+554399990000" } })],
   });
   assert.equal(data.week.chats, 1);
+  const marked = build({ chats: [chat({ test: true, attention: "x", quotes: ["7"] })], quotes: [quote({ number: "7" })] });
+  assert.deepEqual([marked.week.chats, marked.week.quotes, marked.pending.length], [0, 0, 0]);
   assert.equal(data.week.quotes, 0);
   assert.deepEqual(data.pending.map((item) => item.href), ["/loja/admin/whatsapp/c1"]);
 });

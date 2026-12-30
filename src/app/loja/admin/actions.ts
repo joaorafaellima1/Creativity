@@ -209,6 +209,13 @@ export async function setChatMode(data: FormData) {
   revalidatePath("/loja/admin", "layout");
 }
 
+/** Marca a conversa como teste da equipe, ou desfaz. */
+export async function setChatTest(data: FormData) {
+  if (!(await isAdmin())) redirect("/loja/admin");
+  await updateConversation(String(data.get("id") ?? ""), () => ({ test: data.get("test") === "sim" || undefined }));
+  revalidatePath("/loja/admin", "layout");
+}
+
 /** Responde de novo à última mensagem do cliente quando a resposta anterior não saiu. */
 export async function retryChat(data: FormData) {
   if (!(await isAdmin())) redirect("/loja/admin");

@@ -21,8 +21,10 @@ const DAY = 86_400_000;
 const STALE_DAYS = 3;
 
 export function buildOverview({ quotes: allQuotes, contacts, chats: allChats, visits, totals, isTest, dayOf, now = Date.now() }: OverviewInput) {
-  const quotes = allQuotes.filter((quote) => !isTest(quote.customer.phone ?? ""));
-  const chats = allChats.filter((chat) => !isTest(chat.phone));
+  const testing = (chat: ConversationRecord) => chat.test === true || isTest(chat.phone);
+  const chats = allChats.filter((chat) => !testing(chat));
+  const testQuotes = new Set(allChats.filter(testing).flatMap((chat) => chat.quotes ?? []));
+  const quotes = allQuotes.filter((quote) => !testQuotes.has(quote.number) && !isTest(quote.customer.phone ?? ""));
   const today = dayOf(now);
   const visitsSince = Object.keys(visits).sort()[0] as string | undefined;
   const lastDays = (count: number, skip = 0) => new Set(Array.from({ length: count }, (_, index) => dayOf(now - (index + skip) * DAY)));
