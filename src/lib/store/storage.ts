@@ -217,6 +217,8 @@ export type ConversationRecord = {
   /** Motivo pelo qual a conversa precisa de uma pessoa. */
   attention?: string;
   lastError?: string;
+  /** Marcada no painel como teste da equipe: fica fora dos números. */
+  test?: boolean;
   /** Mensagens nossas que o WhatsApp não entregou: o cliente nunca as viu. */
   undelivered?: string[];
 };
@@ -341,7 +343,8 @@ export function setManualImage(sku: string, image: Omit<ManualImage, "updatedAt"
 /** Visitas por dia (horário de Brasília). Só totais: nada que identifique quem visitou. */
 export type VisitDay = { visits: number; pages: number; store: number; products: Record<string, number> };
 export type Visits = Record<string, VisitDay>;
-const VISITS = "visitas.json";
+// O primeiro arquivo (visitas.json) contava também robôs.
+const VISITS = "visitas-pessoas.json";
 const VISIT_DAYS = 400;
 const MAX_PRODUCTS = 500;
 
