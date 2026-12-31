@@ -19,6 +19,8 @@ export type SocialItem = {
 export const socialQueue: SocialItem[] = [
   { id: "story-0104-monitor", day: "2026-12-30", kind: "story", images: ["story-0104-monitor.jpg"], prices: { AA13888: 401.01 } },
   { id: "1231-checklist", day: "2026-12-31", kind: "story", images: ["1231-checklist.jpg"] },
+  { id: "post-1231-ano-novo", day: "2026-12-31", kind: "post", images: ["post-1231-ano-novo.jpg"],
+    caption: "Feliz Ano Novo! 🎆\n\nObrigado a cada cliente, parceiro e amigo que esteve com a Creativity em 2026.\n\nQue 2027 traga saúde, paz e bons negócios para você, sua família e sua equipe. Conte com a gente.\n\n#FelizAnoNovo #Feliz2027 #Londrina" },
   { id: "0101-ano", day: "2027-01-01", kind: "story", images: ["0101-ano.jpg"] },
   { id: "0102-notebook", day: "2027-01-02", kind: "story", images: ["0102-notebook.jpg"] },
   { id: "0103-nota", day: "2027-01-03", kind: "story", images: ["0103-nota.jpg"] },
