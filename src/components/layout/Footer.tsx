@@ -12,7 +12,7 @@ const navigation = [
     ["Aplicações", "/cases"], ...(hasPublishedArticles ? [["Conteúdos", "/conteudos"]] : []), ["Sobre", "/sobre"],
   ] },
   { title: "Planeje sua TI", links: [
-    ["Diagnóstico gratuito", "/diagnostico"], ["Calculadora de oportunidade", "/calculadora"], ["Falar com um especialista", "/contato"],
+    ["Suporte de TI em Londrina", "/suporte-ti-londrina"], ["Diagnóstico gratuito", "/diagnostico"], ["Calculadora de oportunidade", "/calculadora"], ["Falar com um especialista", "/contato"],
   ] },
 ];
 
