@@ -6,9 +6,11 @@
  */
 export const marketPrices: Record<string, { price: number; store: string; checkedAt: string }> = {
   // Ubiquiti UniFi U6+
-  AA27636: { price: 701.99, store: "Mundo da Rede", checkedAt: "2026-12-29" },
+  AA27636: { price: 701.99, store: "Mundo da Rede", checkedAt: "2027-01-01" },
   // LG 27MS500-B
   AA25620: { price: 721.9, store: "KaBuM! (TNTINFO)", checkedAt: "2026-12-28" },
+  // Notebook Lenovo V15 G4, Ryzen 3, 8 GB, 256 GB (83UY0003BO)
+  AA48173: { price: 4409.1, store: "Fast Shop", checkedAt: "2027-01-01" },
 };
 
 /**
