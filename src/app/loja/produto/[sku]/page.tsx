@@ -4,16 +4,19 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { cookies } from "next/headers";
-import { ArrowLeft, ArrowRight, CalendarClock, Info, Replace, Warehouse } from "lucide-react";
+import { ArrowLeft, ArrowRight, CalendarClock, Info, MessageCircle, Replace, Warehouse } from "lucide-react";
+import { JsonLd } from "@/components/seo/JsonLd";
 import { AddToQuoteButton } from "@/components/store/AddToQuoteButton";
 import { CartBar } from "@/components/store/CartBar";
 import { CartLink } from "@/components/store/CartLink";
 import { StateSelect } from "@/components/store/StateSelect";
 import { Breadcrumbs } from "@/components/ui/Breadcrumbs";
-import { priceBRL } from "@/lib/format";
+import { createWhatsappUrl } from "@/config/company";
+import { absoluteUrl, priceBRL } from "@/lib/format";
 import { createMetadata } from "@/lib/seo";
 import { getProduct, type ProductDetail } from "@/lib/store/catalog";
 import { normalizeState, stateCookie } from "@/lib/store/cnpj.mjs";
+import { buyMessage, collectionOf, collectionPath, productSchema } from "@/lib/store/collections.mjs";
 import { productTitle } from "@/lib/store/text.mjs";
 
 export const dynamic = "force-dynamic";
@@ -57,12 +60,14 @@ export default async function ProductPage({ params }: Props) {
   }
   if (!product) notFound();
 
+  const collection = collectionOf(product);
+  const url = absoluteUrl(`/loja/produto/${encodeURIComponent(product.sku)}`);
   const formatDate = (iso: string) => new Date(`${iso}T12:00:00`).toLocaleDateString("pt-BR");
 
   return (
     <section className="site-band">
       <div className="site-container">
-        <Breadcrumbs items={[{ label: "Loja", href: "/loja" }, { label: product.vendorPartNumber || product.sku }]} />
+        <Breadcrumbs items={[{ label: "Loja", href: "/loja" }, ...(collection ? [{ label: collection.label, href: collectionPath(collection) }] : []), { label: product.vendorPartNumber || product.sku }]} />
         <div className="grid gap-10 lg:grid-cols-[1fr_1fr]">
           <div>
             <Suspense fallback={<Gallery images={product.image ? [product.image] : []} name={product.name} />}>
@@ -112,6 +117,9 @@ export default async function ProductPage({ params }: Props) {
                     </p>
                   )}
                   <AddToQuoteButton product={{ sku: product.sku, name: product.name, brand: product.brand, price: product.price, state: shipToState, endUserRequired: product.endUserRequired }} />
+                  <a className="mt-3 flex min-h-12 w-full items-center justify-center gap-2 rounded-md border border-emerald-700 px-4 font-semibold text-emerald-800 transition hover:bg-emerald-50" data-analytics-event="store_buy_whatsapp" href={createWhatsappUrl(buyMessage(product, url))} rel="noopener noreferrer" target="_blank">
+                    <MessageCircle aria-hidden size={18} /> Comprar pelo WhatsApp
+                  </a>
                   <div className="mt-3"><CartLink /></div>
                   <p className="mt-4 text-xs leading-5 text-neutral-700">Venda exclusiva para empresas com CNPJ, faturada e entregue direto pelo distribuidor. Preço para entrega em {shipToState}, sujeito a confirmação de estoque, frete e impostos.</p>
                 </>
@@ -152,6 +160,7 @@ export default async function ProductPage({ params }: Props) {
         </div>
 
         <Suspense><ProductSpecs content={product.content} /></Suspense>
+        {!product.discontinued && <Suspense><ProductData product={product} url={url} /></Suspense>}
 
         <Link className="site-text-link mt-12 mb-16" href="/loja">Ver mais produtos <ArrowRight aria-hidden size={16} /></Link>
       </div>
@@ -167,6 +176,12 @@ function Gallery({ images, name }: { images: string[]; name: string }) {
 async function ProductGallery({ product }: { product: ProductDetail }) {
   const content = await product.content;
   return <Gallery images={content?.images.length ? content.images : product.image ? [product.image] : []} name={product.name} />;
+}
+
+async function ProductData({ product, url }: { product: ProductDetail; url: string }) {
+  const content = await product.content;
+  const images = (content?.images.length ? content.images : product.image ? [product.image] : []).map((image) => (image.startsWith("http") ? image : absoluteUrl(image)));
+  return <JsonLd data={productSchema(product, { url, images, summary: content?.summary })} />;
 }
 
 async function ProductSummary({ content }: { content: ProductDetail["content"] }) {

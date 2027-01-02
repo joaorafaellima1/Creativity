@@ -5,6 +5,9 @@ import { CookieSettingsButton } from "@/components/layout/CookieConsent";
 import { company, whatsappUrl } from "@/config/company";
 import { hasPublishedArticles } from "@/data/articles";
 import { legalNavigation } from "@/data/navigation";
+import { collectionPath, storeCollections } from "@/lib/store/collections.mjs";
+
+const storeEnabled = process.env.NEXT_PUBLIC_STORE_ENABLED === "true";
 
 const navigation = [
   { title: "Conheça a Creativity", links: [
@@ -14,13 +17,14 @@ const navigation = [
   { title: "Planeje sua TI", links: [
     ["Suporte de TI em Londrina", "/suporte-ti-londrina"], ["Diagnóstico gratuito", "/diagnostico"], ["Calculadora de oportunidade", "/calculadora"], ["Falar com um especialista", "/contato"],
   ] },
+  ...(storeEnabled ? [{ title: "Compre para a empresa", links: storeCollections.map((collection) => [collection.label, collectionPath(collection)]) }] : []),
 ];
 
 export function Footer() {
   return (
     <footer className="bg-navy text-white">
       <div className="site-container py-12 sm:py-16">
-        <div className="grid gap-x-8 gap-y-10 sm:grid-cols-2 lg:grid-cols-[1.05fr_1fr_1fr_1.15fr]">
+        <div className={`grid gap-x-8 gap-y-10 sm:grid-cols-2 ${storeEnabled ? "lg:grid-cols-[1fr_1fr_1fr_1fr_1.15fr]" : "lg:grid-cols-[1.05fr_1fr_1fr_1.15fr]"}`}>
           <div>
             <Logo tone="light" />
             <p className="mt-4 max-w-60 text-sm leading-6 text-white/70">Consultoria em tecnologia para empresas.</p>
